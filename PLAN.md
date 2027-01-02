@@ -3201,6 +3201,22 @@ Game controllers have their own section with the steps SP1 to SP4.
 - Windows programs see the same queue: `EnumJobs`, `GetJob`, `SetJob`, and the window of `printui`. Companies get it in `printmanagement.msc`
 - Steps: **DQ1** clickable mockup · **DQ2** queue in the service "Drucken", together with the printing steps · **DQ3** functions for programs
 
+### Icons on the desktop: sort, hide and more (Mini, 2 January 2027)
+
+Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging by hand, renaming, copying and deleting work since 24 December 2026. Mini wanted further ideas taken in as well, the mockup shows them and Mini decides on each there.
+
+- **Sort:** once, or always by itself, by name, kind, size, date or last used, folders first. Snap to a grid or place freely. Where it starts (left, right, top) and how tight. Turning off "always" brings back the places from before
+- **Hide:** all icons by menu or shortcut, or with a double click on an empty spot, which is off at first so nobody loses them by accident. Or by themselves after a while, and while sharing the screen or presenting. Single ones too. Hidden is not deleted, and a small hint says how they come back
+- **Further ideas:** size with Ctrl and the wheel · stacks by kind that open with a click · areas with a name that can be rolled up and take in files by rule ("pictures go here") · a place for each icon per screen, which stays when a screen is unplugged and comes back · save and restore an arrangement · tidy up: shows what has not been opened for months and moves it to a folder, only after asking and with undo · text readable on every wallpaper
+- Nothing ever moves files by itself, areas and stacks only change what is shown
+
+| Step | What | Needs |
+|---|---|---|
+| DI1 | Clickable mockup | nothing |
+| DI2 | Menu with sorting, grid, size, hiding | DI1, in `os/windows/dateien/src/desk.rs` |
+| DI3 | Places per screen, saving an arrangement | DI2 |
+| DI4 | Stacks and areas | DI2 |
+
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
 None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
@@ -3211,13 +3227,16 @@ None of it is built yet. Everything works for Windows programs through the inter
 - **Media control in the preview:** cover, title, back, play, forward under the picture of the player. Buttons of a program through `ThumbBarAddButtons`, otherwise from `SystemMediaTransportControls`, the same source as the pill and the media keys
 - **Counters at the icon:** unread messages as a number, more than 99 as "99+". From `SetOverlayIcon`, the badges of `BadgeUpdateManager` and our own programs. Can be switched off for each program, and "Nicht stören" keeps them still. NyuOS never guesses a number
 
+- **Several screens (Mini, 2 January 2027):** the same taskbar on every screen, that is how it is at first. To choose: open programs only on the bar of the screen where their window is, and dragging a window over takes the icon along. Or a bar of its own for each screen, with its own pinned programs, place, size and clock. Or a bar only on the main screen. If a screen is unplugged, its icons come to the main one and go back later
+
 | Step | What | Needs |
 |---|---|---|
-| TL1 | Clickable mockup of all five | nothing |
+| TL1 | Clickable mockup of all of it | nothing |
 | TL2 | Progress and counters: `ITaskbarList3` and the kernel side at the icon | Git Bash merged |
 | TL3 | Jump lists | TL2 |
 | TL4 | Window previews with closing and keyboard | nothing else |
 | TL5 | Media control, with the media keys | `SystemMediaTransportControls` (U7) |
+| TL6 | Bars for several screens | several screens at all (NV4, or the virtual card in the VM) |
 
 TL2 and TL3 belong to the big gaps for Windows programs (Spotify, Discord, browsers and Office use them) and come before the extras.
 
@@ -4500,6 +4519,17 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
 
+#### How an update comes (proposal of 2 January 2027, Mini decides with the mockup)
+
+Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The page was approved on 26 December 2026, the way from the message to "what is new" was missing. A new clickable mockup shows all of it (step X0, before X1).
+
+- **Two complete versions of the system** lie on the drive. The update is put together in the second one while you work, and checked there. Restarting only changes over, so it takes as long as any other restart, and there is no screen that says "please do not switch off". If the power fails in the middle, the running version is untouched
+- **Small downloads:** only the parts that changed. Several PCs at home can fetch them from each other if wanted, checked by the same signature
+- **Quiet:** a dot at the settings, a notification only if there is something to do, and in the menu for switching off "Aktualisieren und ausschalten" next to "Nur ausschalten". Only a dangerous gap that is already being used speaks up more clearly, with the reason and a choice
+- **Two channels:** "Stabil" and "Vorschau". Security as soon as it is ready, new things in between, never both mixed in one
+- **Afterwards** a small card with at most three new things, can be switched off. Windows come back if restoring the session is on
+- **If it goes wrong,** the version before starts by itself after two failed starts and NyuOS says what happened
+
 #### Which update broke it? (Mini, 2 January 2027)
 
 Mini: updates sometimes break things, „dann weiß man aber nicht, welches Update jetzt genau das zerschossen hat“. Going back exists in this plan already. New is finding the culprit. Nothing is built.
@@ -4788,12 +4818,22 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Text in Bildern und Scans | ein abfotografierter Garantieschein, siehe unten |
 | Einstellungen | „Mikrofon“ springt zur passenden Zeile (Abschnitt 12) |
 | Dokumentenarchiv | eine Rechnung in Papra oder Paperless-ngx, nur wenn eingeschaltet (Abschnitt 12, Schritt U2) |
+| E-mails (Mini, 2 January 2027) | sender, subject, text and names of attachments, see below |
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
 **Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
 
 **Auch finden, was nicht installiert ist (Mini, 31.12.2026):** Zusatzfunktionen und eigene Apps, die gerade fehlen, stehen trotzdem in der Suche, hinter allem Installierten. Ihr Symbol ist grau mit gestricheltem Rand, darunter steht „Nicht installiert“ und die Größe. Enter oder ein Klick installiert sie und öffnet sie danach. Braucht es einen Administrator, fragt NyuOS wie immer. Wer „Hyper-V“ sucht, findet so Cove. Was es noch gar nicht gibt, steht nicht in der Suche. Vorher ein Bild, gebaut wird es mit den Zusatzfunktionen
+
+**E-mails in the search (Mini, 2 January 2027: „Können wir die Spotlight-Suche auch in E-Mails suchen lassen?“):**
+
+- A group of its own with sender, subject, day and the place where the word was found. Enter opens exactly this mail. Also `von:` and `mit Anhang`, and "only mails" with one key
+- **From our own "Mail"** (B1) with everything it keeps on the PC. What only lies on the server is asked there when you press for it, not while typing. UwUMail can hand over its mails the same way, other programs through a small open interface and the one Windows programs know (WF1)
+- **One switch per account,** so that the one from work can stay out. Encrypted mails only if you allow it, since their text would otherwise lie in the index. Drafts and spam stay out
+- The index is encrypted for each account and only the search service hands out results. While the screen is locked or shared, mails do not appear
+- An AI agent does not get mails through the search unless that was allowed on its own
+- Steps: **MS1** mockup in the look of the approved search · **MS2** with the text index (O2) and "Mail" (B1)
 
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
