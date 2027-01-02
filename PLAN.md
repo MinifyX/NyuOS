@@ -4535,9 +4535,11 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
 
-#### How an update comes (proposal of 2 January 2027, Mini decides with the mockup)
+#### How an update comes (approved by Mini on 2 January 2027)
 
-Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The page was approved on 26 December 2026, the way from the message to "what is new" was missing. A new clickable mockup shows all of it (step X0, before X1).
+Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The page was approved on 26 December 2026, the way from the message to "what is new" was missing. A new clickable mockup shows all of it (step X0, before X1). **Mini approved it on 2 January 2027**, the reminders for security updates are still being added to it.
+
+Settled with it: an older third version stays as long as there is room, so there is a way back while the next one is being put together · the earlier graphics driver always comes along, so that it can go back alone · whoever stays on a version gets security updates for 12 months · in the rescue system a single driver can be taken back without signing in only if NyuOS failed to start before, otherwise a thief could bring back an old gap.
 
 - **Two complete versions of the system** lie on the drive. The update is put together in the second one while you work, and checked there. Restarting only changes over, so it takes as long as any other restart, and there is no screen that says "please do not switch off". If the power fails in the middle, the running version is untouched
 - **Small downloads:** only the parts that changed. Several PCs at home can fetch them from each other if wanted, checked by the same signature
@@ -4582,7 +4584,7 @@ Entwurf `updates-firma.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Drei Arten beim System:** Sicherheit, Fehlerbehebung und Funktion. Die Art steht in der signierten Liste und auf der Seite „Updates“.
 
-**Folge daraus:** Wer Funktionsupdates zurückhält, muss trotzdem Sicherheitsupdates bekommen. NyuOS muss also ältere Fassungen eine Zeit lang weiter mit Sicherheitsupdates versorgen. Wie lange, ist offen und entscheidet Mini. Vorschlag: 12 Monate. Die Arten müssen deshalb schon in 8.3 und X2 getrennt sein, nachträglich geht das kaum.
+**Folge daraus:** Wer Funktionsupdates zurückhält, muss trotzdem Sicherheitsupdates bekommen. NyuOS muss also ältere Fassungen eine Zeit lang weiter mit Sicherheitsupdates versorgen. Das sind 12 Monate (2.1.2027, mit dem Entwurf freigegeben). Die Arten müssen deshalb schon in 8.3 und X2 getrennt sein, nachträglich geht das kaum.
 
 **Programme** haben eine eigene Zeile. winget sagt nicht verlässlich, ob es um Sicherheit geht. Was dringend ist, gibt die Firma von Hand unter „Eilig“ frei.
 
