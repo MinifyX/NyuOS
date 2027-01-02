@@ -81,6 +81,8 @@ struct Thread {
     program: Option<Program>,
     /// Wartet im Auftrag eines Programms und darf dafür abgebrochen werden.
     interruptible: bool,
+    /// Another thread may call off what this one is waiting for, see `call_off`.
+    revocable: bool,
 }
 
 /// Was beim Wechsel zu einem Programm zusätzlich zum Stapel gehört.
@@ -547,7 +549,7 @@ fn thread(name: Cow<'static, str>, priority: u8, work: Option<Work>, for_program
         _stack: None, next: None, previous: None, ready_since: 0, rest: 0, runtime: 0, core: 0, allowed: u64::MAX, deadline: FOREVER, event: core::ptr::null(),
         several: None, taken: 0,
         mutex: core::ptr::null(), signaled: false, held: core::ptr::null(),
-        program: None, interruptible: false,
+        program: None, interruptible: false, revocable: false,
     };
     if let Some(work) = work {
         let stack = Stack::new(for_program)?;
@@ -810,6 +812,18 @@ pub fn interrupt(matches: impl Fn(&Arc<process::Thread>) -> bool) {
     s.schedule();
 }
 
+/// Ends the input or output this thread is waiting for right now. `false`, if there is none.
+pub fn call_off(program: &Arc<process::Thread>) -> bool {
+    let mut s = SCHEDULER.lock();
+    let found = s.threads.iter().position(|t| t.as_ref().is_some_and(|t| t.state == State::Blocked && t.revocable
+        && t.program.as_ref().is_some_and(|p| Arc::ptr_eq(&p.thread, program))));
+    if let Some(index) = found {
+        s.wake(index, false);
+        s.schedule();
+    }
+    found.is_some()
+}
+
 /// Jetzige und eigentliche Priorität, solange es ihn gibt
 pub fn priority_of(program: &Arc<process::Thread>) -> Option<(u8, u8)> {
     let s = SCHEDULER.lock();
@@ -1063,6 +1077,18 @@ impl Event {
     /// Wie `wait_program`, wartet aber auf das erste Signal nach `turn`. Nur für Ereignisse, die alle wecken.
     pub fn wait_change(&self, turn: u32, deadline: u64) -> bool {
         self.wait_inner(deadline, true, Some(turn))
+    }
+    /// The same for input and output that `call_off` can end. Then it returns `false`.
+    pub fn wait_revocable(&self, turn: u32) -> bool {
+        let mark = |on| {
+            let mut s = SCHEDULER.lock();
+            let current = s.current();
+            s.thread(current).revocable = on;
+        };
+        mark(true);
+        let signaled = self.wait_inner(FOREVER, true, Some(turn));
+        mark(false);
+        signaled
     }
 
     fn wait_inner(&self, deadline: u64, interruptible: bool, since: Option<u32>) -> bool {

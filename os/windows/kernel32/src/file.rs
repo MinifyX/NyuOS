@@ -201,6 +201,9 @@ unsafe fn create(name: &[u16], access: u32, share: u32, security: u64, dispositi
         options |= FILE_DELETE_ON_CLOSE;
         access |= DELETE;
     }
+    for (flag, option) in [(0x8000_0000, FILE_WRITE_THROUGH), (0x0800_0000, FILE_SEQUENTIAL_ONLY), (0x2000_0000, FILE_NO_INTERMEDIATE_BUFFERING)] {
+        options |= if flags & flag != 0 { option } else { 0 };
+    }
     let background = flags & pipe::OVERLAPPED_FLAG != 0;
     let how = How { access, share, disposition, options, background, attributes: flags & 0xffff, security, quality: flags };
     match open_how(name, &how) {

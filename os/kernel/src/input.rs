@@ -3,7 +3,7 @@
 //! Konsole von Windows. Befehle führt `cmd.exe` aus, ein gewöhnliches Programm ohne besondere Rechte.
 //!
 //! Jeder Tab hat eine eigene Eingabezeile, und ein Programm gehört immer zu dem Tab, in dem es gestartet wurde.
-use crate::{accounts, agents, clipboard, console, desktop, object::Object, process::{self, Launch, Process}, rights, scheduler::{self, Event, Mutex, FOREVER}};
+use crate::{accounts, agents, clipboard, console, desktop, object::Object, process::{self, Launch, Process}, pseudo::{self, Mirror}, rights, scheduler::{self, Event, Mutex, FOREVER}, time};
 #[cfg(feature = "selftest")]
 use crate::println;
 use alloc::{collections::VecDeque, string::String, sync::Arc, vec::Vec};
@@ -151,6 +151,8 @@ pub struct Tab {
     emptied: AtomicBool,
     closed: AtomicBool,
     served: AtomicBool,
+    /// A pseudo console: nobody sees it, and its output goes here.
+    pub mirror: Option<Arc<Mirror>>,
 }
 /// Der Tab, der vorn ist und die Tasten bekommt. Wer diese Sperre hält, nimmt keine andere.
 static FRONT: Mutex<Option<Arc<Tab>>> = Mutex::new(None);
@@ -165,13 +167,21 @@ pub fn set_front(tab: &Arc<Tab>) {
 
 /// So viele Tasten warten höchstens.
 const MOST_TYPED: usize = 1024;
+/// The same for a pseudo console. Programs paste there, and that comes from a pipe in one go.
+const MOST_PIPED: usize = 16 * 1024;
 
 impl Tab {
     pub fn new(admin: bool) -> Arc<Self> {
+        Self::with(admin, None)
+    }
+    pub fn pseudo(mirror: Arc<Mirror>) -> Arc<Self> {
+        Self::with(false, Some(mirror))
+    }
+    fn with(admin: bool, mirror: Option<Arc<Mirror>>) -> Arc<Self> {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         Arc::new(Tab { number: NEXT.fetch_add(1, Relaxed), input: Mutex::new(Input::new(None)), changed: Event::new(true), single: Mutex::new(None),
             shell: AtomicU32::new(0), typed: Mutex::new(VecDeque::new()), pending: Event::new(true), ready: Event::new(false), opened: AtomicBool::new(false), folder: Mutex::new(String::new()),
-            admin: AtomicBool::new(admin), agent: AtomicU32::new(0), emptied: AtomicBool::new(false), closed: AtomicBool::new(false), served: AtomicBool::new(false) })
+            admin: AtomicBool::new(admin), agent: AtomicU32::new(0), emptied: AtomicBool::new(false), closed: AtomicBool::new(false), served: AtomicBool::new(false), mirror })
     }
     pub fn open(&self) {
         self.opened.store(true, Relaxed);
@@ -198,10 +208,19 @@ impl Tab {
     pub fn type_key(&self, c: Option<char>, key: Stroke) {
         self.push(Typed::new(c.unwrap_or(NOTHING), What::Key(key)));
     }
+    fn most(&self) -> usize {
+        if self.mirror.is_some() { MOST_PIPED } else { MOST_TYPED }
+    }
+    /// Waits until this many more fit in.
+    pub fn wait_room(&self, count: usize) {
+        while !self.is_closed() && self.typed.lock().len() + count > self.most() {
+            scheduler::sleep_until(time::now() + 10 * time::MILLISECOND);
+        }
+    }
     fn push(&self, new: Typed) {
         {
             let mut typed = self.typed.lock();
-            if typed.len() >= MOST_TYPED {
+            if typed.len() >= self.most() {
                 if new.c != desktop::BREAK {
                     return;
                 }
@@ -232,7 +251,7 @@ impl Tab {
     pub fn type_text(&self, text: &str) {
         {
             let mut typed = self.typed.lock();
-            if typed.len() + text.len() > MOST_TYPED {
+            if typed.len() + text.len() > self.most() {
                 return;
             }
             typed.extend(text.chars().map(|c| Typed::new(c, What::Text)));
@@ -298,6 +317,10 @@ impl Tab {
         self.shell.load(Relaxed)
     }
 
+    /// The programs that may read here
+    pub fn owner(&self) -> Option<u64> {
+        self.input.lock().owner
+    }
     /// Ab jetzt liest diese Gruppe, `None` = niemand.
     pub fn give_to(&self, owner: Option<u64>) {
         let old = core::mem::replace(&mut *self.input.lock(), Input::new(owner));
@@ -417,7 +440,7 @@ pub fn put_keys(process: &Process, records: &[KeyRecord]) -> Result<(), Status> 
     }
     {
         let mut typed = tab.typed.lock();
-        if typed.len() + new.len() > MOST_TYPED {
+        if typed.len() + new.len() > tab.most() {
             return Err(Status::INSUFFICIENT_RESOURCES);
         }
         typed.extend(new);
@@ -809,6 +832,9 @@ fn serve(tab: &Arc<Tab>) {
             tab.forget_typed();
             line.forget();
             if closed {
+                if tab.mirror.is_some() {
+                    pseudo::closed(tab);
+                }
                 return;
             }
             tab.admin.store(false, Relaxed);
@@ -839,7 +865,8 @@ fn serve(tab: &Arc<Tab>) {
             desktop::name_tab(tab.number, String::new());
         }
         tab.take_back();
-        if shell.is_none() && (tab.opened.swap(false, Relaxed) || tab.has_typed()) {
+        // In a pseudo console only those run whom a program starts in it.
+        if shell.is_none() && tab.mirror.is_none() && (tab.opened.swap(false, Relaxed) || tab.has_typed()) {
             match open_shell(tab) {
                 Ok(started) => {
                     tab.shell.store(started.id, Relaxed);
@@ -867,8 +894,11 @@ fn serve(tab: &Arc<Tab>) {
             }
             line.forget();
             // Gemeint ist, wer jetzt liest. Gleich fängt vielleicht schon die nächste Zeile an.
-            let reader = tab.input.lock().reader.as_ref().map(|reader| reader.number);
-            for session in [tab.lent().map(|lent| lent.session), shell.as_ref().map(|shell| shell.session)].into_iter().flatten() {
+            let (reader, owner) = {
+                let input = tab.input.lock();
+                (input.reader.as_ref().map(|reader| reader.number), input.owner.filter(|_| tab.mirror.is_some()))
+            };
+            for session in [tab.lent().map(|lent| lent.session), shell.as_ref().map(|shell| shell.session).or(owner)].into_iter().flatten() {
                 process::interrupt_session(session);
             }
             if let Some(number) = reader {

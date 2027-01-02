@@ -76,7 +76,7 @@ pub use caret::set_caret;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
 pub use day::{shown_programs, Shown};
-pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
+pub use tabs::{close_tab, empty_console, name_tab, add_unseen, clear_unseen, place_unseen, remove_unseen, resize_unseen, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
 pub use embed::{embed, embedded, give_keys};
@@ -505,6 +505,8 @@ struct Desktop {
     console: tabs::Console,
     /// Weitere Fenster der Konsole, aus herausgezogenen Tabs
     consoles: Vec<tabs::Console>,
+    /// Pseudo consoles: programs write there, and nobody sees it.
+    unseen: Vec<terminal::Terminal>,
     start: start::Start,
     popup: Option<popup::Popup>,
     /// Startmenü, Kalender, Mitteilungen und Kontrollzentrum auf dem Weg hinein oder hinaus
@@ -735,6 +737,7 @@ fn open(screen: Framebuffer, log: &str) {
         dirty: Vec::new(),
         console: tabs::Console::default(),
         consoles: Vec::new(),
+        unseen: Vec::new(),
         start: start::Start::default(),
         popup: None,
         motions: Default::default(),

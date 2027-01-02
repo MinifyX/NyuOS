@@ -2090,6 +2090,15 @@ unsafe fn clipboard() {
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
         expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 6]), ACCESS_VIOLATION);
     }
+    // A console of one's own needs two pipes, and only its own handle controls it.
+    for which in [nt::console::PSEUDO_NEW, nt::console::PSEUDO_SIZE, nt::console::PSEUDO_RELEASE, nt::console::PSEUDO_CLEAR] {
+        expect!(NyuControlConsole(1, which, 80 | 25 << 16, &mut [0; 6]), INVALID_HANDLE);
+        expect!(NyuControlConsole(output(), which, 80 | 25 << 16, &mut [0; 6]), OBJECT_TYPE_MISMATCH);
+    }
+    expect!(NyuControlConsole(output(), nt::console::PSEUDO_NEW, 80 | 25 << 16, 2u64 as *mut [u32; 6]), ACCESS_VIOLATION);
+    // And what a thread waits for is only called off with a handle for it.
+    expect!(NyuCancelRequest(1, 0, nt::net::CANCEL_THREAD), INVALID_HANDLE);
+    expect!(NyuCancelRequest(output(), 0, nt::net::CANCEL_THREAD), OBJECT_TYPE_MISMATCH);
     for mode in [15, 7, 3] {
         expect!(NyuControlConsole(output(), 1, mode, &mut state), SUCCESS);
     }

@@ -88,7 +88,7 @@ refuse! {
         WTSUnRegisterSessionNotification(1);
     // userenv: Gruppenrichtlinien gibt es noch nicht, also auch keine, die man festhalten könnte.
     NOT_SUPPORTED => u64 = 0 => EnterCriticalPolicySection(1);
-    NOT_SUPPORTED => i32 = 0 => UnloadUserProfile(2) RegisterGPNotification(2) UnregisterGPNotification(1);
+    NOT_SUPPORTED => i32 = 0 => UnloadUserProfile(2);
     6 => i32 = 0 => LeaveCriticalPolicySection(1);
     // powrprof, das Ergebnis ist ein NTSTATUS. Bei der Bauart des Rechners heißt 0 „unbekannt“.
     NOT_SUPPORTED => u32 = 0xc000_00bb => CallNtPowerInformation(5);
@@ -101,6 +101,8 @@ refuse! {
     NOT_SUPPORTED => u32 = NOT_SUPPORTED => BluetoothGetRadioInfo(2) BluetoothSdpGetAttributeValue(4) BluetoothSdpGetContainerElementData(4);
     // cryptui: Fenster für Zertifikate
     NOT_SUPPORTED => i32 = 0 => CryptUIDlgCertMgr(1) CryptUIDlgViewCertificateW(2);
+    // tdh: what is in the entries of a trace. Nobody writes traces, so there is none to ask about.
+    NOT_SUPPORTED => u32 = NOT_SUPPORTED => TdhGetEventInformation(5);
     // esent: die Datenbank von Windows. JET_errFeatureNotAvailable
     NOT_SUPPORTED => i32 = -1001 => JetAttachDatabase2W(4) JetBeginSessionW(4) JetCloseTable(2) JetCreateInstanceW(2) JetGetTableColumnInfoW(6) JetInit(1)
         JetMove(4) JetOpenDatabaseW(5) JetOpenTableW(7) JetRetrieveColumn(8) JetSetSystemParameterW(5) JetTerm(1)

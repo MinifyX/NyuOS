@@ -540,6 +540,10 @@ impl Socket {
             SOCKET_SHUT if (1..=3).contains(&value) => net.stack.shut(id, value & 1 != 0, value & 2 != 0),
             SOCKET_BOTH if value < 2 => net.stack.set_both(id, value == 1),
             SOCKET_NODELAY => net.stack.set_nodelay(id, value != 0),
+            SOCKET_ALIVE => net.stack.set_alive(id, |alive| alive.on = value != 0),
+            SOCKET_ALIVE_AFTER => net.stack.set_alive(id, |alive| alive.after = value),
+            SOCKET_ALIVE_EVERY => net.stack.set_alive(id, |alive| alive.every = value),
+            SOCKET_ALIVE_TRIES => net.stack.set_alive(id, |alive| alive.tries = value),
             _ => Err(Error::Invalid),
         })?;
         if asks {

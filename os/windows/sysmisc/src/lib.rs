@@ -9,6 +9,7 @@
 extern crate alloc;
 
 mod adapters;
+mod conpty;
 mod connections;
 mod media;
 mod properties;

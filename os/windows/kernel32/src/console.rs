@@ -608,3 +608,45 @@ pub unsafe extern "system" fn SetConsoleCursorPosition(handle: u64, place: u32) 
     control(handle, state[0]);
     done
 }
+
+const E_INVALIDARG: u32 = 0x8007_0057;
+fn result_of(status: Status) -> u32 {
+    if failed(status) { 0x8007_0000 | client::last_error() } else { 0 }
+}
+/// A console nobody sees. Another program shows it: it reads from `output` what the programs write, as text with control sequences, and
+/// writes to `input` what was typed. `size` like a COORD. Those flags Windows does not explain change nothing here.
+#[bridge::export]
+pub unsafe extern "system" fn CreatePseudoConsole(size: u32, input: u64, output: u64, flags: u32, console: *mut Word) -> u32 {
+    const INHERIT_CURSOR: u32 = 1;
+    if console.is_null() {
+        return E_INVALIDARG;
+    }
+    console.write(0);
+    if size & 0xffff == 0 || size >> 16 == 0 {
+        return E_INVALIDARG;
+    }
+    let mut state = [output as u32, (output >> 32) as u32, flags & INHERIT_CURSOR, 0, 0, 0];
+    let status = NyuControlConsole(input, nt::console::PSEUDO_NEW, size, &mut state);
+    let result = result_of(status);
+    if result == 0 {
+        console.write((u64::from(state[0]) | u64::from(state[1]) << 32) as Word);
+    }
+    result
+}
+#[bridge::export]
+pub unsafe extern "system" fn ResizePseudoConsole(console: u64, size: u32) -> u32 {
+    if console == 0 {
+        return E_INVALIDARG;
+    }
+    if size & 0xffff == 0 || size >> 16 == 0 {
+        return 0; // Windows says that as well and leaves the size alone.
+    }
+    result_of(NyuControlConsole(console, nt::console::PSEUDO_SIZE, size, &mut [0; 6]))
+}
+/// Whatever still runs inside ends. What it wrote can still be read.
+#[bridge::export]
+pub unsafe extern "system" fn ClosePseudoConsole(console: u64) {
+    if console != 0 {
+        NtClose(console);
+    }
+}

@@ -30,6 +30,7 @@ pub mod watch;
 pub mod wire;
 
 pub use ndp::Config6;
+pub use tcp::Alive;
 pub use stack::{Config, Family, Id, Kind, Listed, Stack, CONNECTED, DATA, FAILED, FINISHED, INCOMING, MOST_SOCKETS, READABLE, TRIAL, UNOPENED, WRITABLE};
 pub use wire::{as_v4, v4, Address, V4};
 

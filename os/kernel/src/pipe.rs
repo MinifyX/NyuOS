@@ -287,7 +287,7 @@ impl Link {
                 }
                 self.changed.turn()
             };
-            if !self.changed.wait_change(turn, FOREVER) {
+            if !self.changed.wait_revocable(turn) {
                 return Err(Status::CANCELLED);
             }
         }
@@ -867,7 +867,7 @@ impl End {
                 }
             }
             waited = true;
-            if !instance.changed.wait_change(turn, FOREVER) {
+            if !instance.changed.wait_revocable(turn) {
                 return Err(Status::CANCELLED);
             }
         }

@@ -1157,16 +1157,17 @@ pub extern "system" fn GetMenuItemID(menu: u64, at: i32) -> u32 {
 pub unsafe extern "system" fn GetSystemMenu(handle: u64, revert: i32) -> u64 {
     let mut state = state();
     let Some((style, old)) = state.windows.get(&handle).map(|window| (window.style, window.system_menu)) else { return 0 };
-    if style & WS_SYSMENU == 0 {
-        return 0;
-    }
     if revert != 0 && old != 0 {
         state.destroy_menu(old);
         state.windows.get_mut(&handle).unwrap().system_menu = 0;
         return 0;
     }
+    // A window that gives up its buttons later keeps the menu. Electron looks there to find out whether it may close.
     if old != 0 {
         return old;
+    }
+    if style & WS_SYSMENU == 0 {
+        return 0;
     }
     let menu = state.add_menu();
     let entries = [("&Wiederherstellen", 0xf120, 0), ("Mi&nimieren", 0xf020, 0x2_0000), ("Ma&ximieren", 0xf030, 0x1_0000),

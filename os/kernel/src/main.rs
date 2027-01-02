@@ -48,6 +48,7 @@ mod pipe;
 mod port;
 mod power;
 mod process;
+mod pseudo;
 mod random;
 mod registers;
 mod registry;

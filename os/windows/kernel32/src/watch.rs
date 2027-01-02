@@ -278,6 +278,15 @@ pub unsafe extern "system" fn CancelIoEx(file: u64, overlapped: *const Overlappe
     let found = cancel(file, |request| overlapped.is_null() || core::ptr::eq(request.overlapped, overlapped));
     if found || NyuCancelRequest(file, overlapped as u64, 0) == Status::SUCCESS { 1 } else { fail(1168) } // ERROR_NOT_FOUND
 }
+/// Ends what another thread is waiting for without `OVERLAPPED`. Only pipes can be called off: Files are always done right away, and a line from
+/// the console stays with whoever asked for it.
+#[bridge::export]
+pub unsafe extern "system" fn CancelSynchronousIo(thread: u64) -> i32 {
+    match NyuCancelRequest(thread, 0, nt::net::CANCEL_THREAD) {
+        Status::NOT_FOUND => fail(1168), // ERROR_NOT_FOUND
+        status => done(status),
+    }
+}
 
 // ---- Der einfache Weg: ein Handle, das sich meldet, wenn irgendetwas anders ist ----
 

@@ -700,7 +700,7 @@ Bisher zeigte jeweils ein Programm, was fehlt. Das findet Lücken zu zufällig: 
 | `advapi32` (10 Programme) | 0 / 0 / 5 | 288 / 66 / 3 |
 | `gdi32` (12 Programme) | 11 abgestürzt | 1.553.767 / 13.976 / 2, davon 13.938 in `bitmap` |
 
-**Als Nächstes dort, nach Wirkung:** symbolische Verknüpfungen und der Rest der Dateifunktionen (`ReplaceFile`, `ReOpenFile`, verteiltes Lesen), `PAGE_GUARD`, Aktivierungskontexte, Debugger-Schnittstelle, `GetWriteWatch`, `CancelSynchronousIo`, Codepages 932 und 936, `PseudoConsole`, `CreateThreadpool`. Danach `ntdll`, `kernelbase` und `user32`.
+**Als Nächstes dort, nach Wirkung:** symbolische Verknüpfungen und der Rest der Dateifunktionen (`ReplaceFile`, `ReOpenFile`, verteiltes Lesen), `PAGE_GUARD`, Aktivierungskontexte, Debugger-Schnittstelle, `GetWriteWatch`, `CancelSynchronousIo`, Codepages 932 und 936, `CreateThreadpool`. Danach `ntdll`, `kernelbase` und `user32`.
 
 ## 7. Rechtliche Regeln
 
@@ -797,7 +797,7 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
 | 2 | NanaZip (Mini, 1.1.2027) | noch nicht ausprobiert | Alternative zu 7-Zip, die Mini selbst benutzt. Offen (MIT, Teile von 7-Zip unter LGPL). Kommt als MSIX-Paket, verlangt Windows 10 Version 2004 und zeichnet seine Oberfläche mit XAML Islands, die fehlen noch. Zuerst die ZIP-Fassung ohne Installation und `NanaZipC.exe` in der Konsole, dann das Paket samt Kontextmenü |
 | 2 | VLC | starts and shows its window (Jan 1, 2027). Not checked yet: playing a film, the pale menu bar | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
-| 2 | Git, Visual Studio Code | Git: `init`, `add`, `commit` and `log` work in the console. Git Bash runs there too: typing, colors, pipes, starting programs, Ctrl+C (Jan 2, 2027). Its own window (`git-bash.exe`, mintty) still needs `usp10` and a function of `gdiplus`. VS Code: runs as Node, its window closes with result 1 and a message (Jan 1, 2027) | Installer, bei VS Code Electron und das eingebaute Terminal |
+| 2 | Git, Visual Studio Code | Git: `init`, `add`, `commit` and `log` work in the console, Git Bash runs there too: typing, colors, pipes, starting programs, Ctrl+C. Its own window (`git-bash.exe`, mintty) opens and works (Jan 2, 2027). VS Code: its window opens, files open, typing, saving and searching work, and so does the built-in terminal with the command prompt (Jan 2, 2027). Closing it ends all of it. Its default terminal is PowerShell, which is not there yet | Installer, bei VS Code Electron und das eingebaute Terminal |
 | 2 | Node.js | runs scripts in the console (Jan 1, 2027) | `npm`, network |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |
 | 3 | Steam, dann Epic Games Launcher | noch nicht ausprobiert | zuerst Anmeldung, Laden und Installieren. Spiele brauchen dazu 3D mit DXVK (10.2) |
