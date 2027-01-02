@@ -3262,7 +3262,19 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 - Own buttons: start a program or an automation of NyuOS that was released for it. Never free commands or a path from outside
 - Keys on the PC that trigger something in Home Assistant
 
-**The page on the PC:** Settings › Network › Home Assistant. Off by default. Groups "Zeigen" and "Steuern", a switch for each single thing with the value Home Assistant gets right now. What is switched off is not sent and disappears there; a command for it is refused by the PC itself, not only hidden. At the top "Alles anhalten", below it the last commands with time. Off in public networks. A company can forbid it.
+**The page on the PC:** Settings › Network › Smart Home, with Home Assistant and „Andere Programme“. Off by default. Groups "Zeigen" and "Steuern", a switch for each single thing with the value Home Assistant gets right now. What is switched off is not sent and disappears there; a command for it is refused by the PC itself, not only hidden. At the top "Alles anhalten", below it the last commands with time. Off in public networks. A company can forbid it.
+
+**Open for other systems (Mini, 2 January 2027):** „Es soll quasi einen Endpunkt mit eigener Dokumentation geben sodass man eine eigene Software Integration dafür bauen kann“. So the interface comes first, and Home Assistant is only its first user. It gets nothing that others do not get too.
+
+- **Interface:** HTTP with JSON for asking and commanding, WebSocket for everything that changes by itself. Described as OpenAPI, the messages as AsyncAPI, so that others can generate their code from it
+- **Linking:** the program asks, the PC shows a code and who is asking for what, you choose the single permissions. Every program has a key of its own with rights of its own, the time of its last use and "Trennen". A key can also be made by hand for scripts. Keys are shown once and stored only as a check value
+- **Always:** encrypted, the certificate is checked through the code at linking. Only in the own network, off in public ones. Limits against trying codes and against floods. No command that runs free text, a path or a script, no reading of files, no unlocking
+- **What is switched off** is missing for everybody, and a program can ask which abilities there are. So an integration keeps working when something is switched off
+- **Documentation:** on nyuos.de in German and English, with examples to copy (curl, Python, JavaScript, Node-RED) and every ability with its permission. The same pages are on the PC and fit its version, with "Ausprobieren" against the own PC
+- **Stable:** the version is in the address. New things are added, nothing is taken away within a version, an old version stays for at least 12 months after the next one
+- **Test device:** a small program for Windows, Linux and macOS that behaves like a PC with NyuOS, so that one can build an integration without having NyuOS
+- **Without programming:** MQTT for openHAB, ioBroker, Homey and others, and an address that NyuOS calls when something happens (webhook)
+- The documentation, the description files and the examples may be used freely, also in closed programs (licence to be chosen at the step, proposal MIT or Apache-2.0)
 
 **How (looked up on 2 January 2027):**
 
@@ -3273,8 +3285,9 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 
 | Step | What | Needs |
 | --- | --- | --- |
-| HA1 | Clickable mockup: linking, the page with all switches, what it looks like in Home Assistant | nothing |
-| HA2 | Integration and link with a code, name, address, on and off, lock, restart | mDNS (D1) |
+| HA1 | Clickable mockup: linking, the page with all switches, other programs and keys, documentation, what it looks like in Home Assistant | nothing |
+| HA0 | The interface described and documented, before code is written: OpenAPI, AsyncAPI, permissions, test device | nothing |
+| HA2 | Interface and integration: link with a code, name, address, on and off, lock, restart | HA0, mDNS (D1) |
 | HA3 | Sensors: somebody there, battery, load, space, updates, energy | HA2, BA2, HD2 |
 | HA4 | Player and screen | HA2, TL5 |
 | HA5 | Notifications, own buttons, keys | HA2, automations |
