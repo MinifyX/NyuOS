@@ -21,6 +21,9 @@ extern "system" {
     fn TerminateProcess(process: u64, code: u32) -> i32;
     fn WaitForSingleObject(handle: u64, time: u32) -> u32;
     fn CloseHandle(handle: u64) -> i32;
+    fn GetCurrentThread() -> u64;
+    fn SetThreadInformation(thread: u64, kind: i32, value: *const u32, size: u32) -> i32;
+    fn GetThreadInformation(thread: u64, kind: i32, value: *mut u32, size: u32) -> i32;
     fn GetLastError() -> u32;
     fn SetLastError(error: u32);
     fn GetCurrentProcess() -> u64;
@@ -194,6 +197,16 @@ pub unsafe fn effects() -> String {
     for (name, policy, on) in RULES {
         say!("zurück {name}: {}", start(&format!("zurueck {policy} {on}"), &[], None));
     }
+    // Single threads may still make code, where the rule allows that.
+    for flags in [0, 1, 2, 3] {
+        say!("Thread {flags}: {} {}", start(&format!("setzen 2 {flags} thread"), &[], None), start(&format!("setzen 2 {flags} lesen 2"), &[], None));
+    }
+    for value in [0u64, 1, 3] {
+        say!("Thread beim Start {value}: {} {}", start("thread", &[value << 36], None), start("lesen 2", &[value << 36], None));
+    }
+    for (from, to) in [(2, 0), (2, 3), (1, 3), (3, 1), (3, 2), (3, 3)] {
+        say!("Thread {from} nach {to}: {}", start(&format!("wechsel {from} {to}"), &[], None));
+    }
     core::mem::take(&mut *(&raw mut SEEN))
 }
 /// Drei Regeln nimmt der Kernel an, ohne etwas dafür zu tun, weil es das Verbotene hier noch gar nicht gibt. Schlägt das hier fehl, hat es
@@ -234,7 +247,7 @@ pub unsafe fn child(mode: &str) -> u32 {
                 return 0x4000_0000 | GetLastError();
             }
             match words[3] {
-                "setzen" => child(&format!("regel {}", words[3..].join(" "))),
+                "setzen" | "lesen" => child(&format!("regel {}", words[3..].join(" "))),
                 what => effect(what),
             }
         }
@@ -249,6 +262,15 @@ pub unsafe fn child(mode: &str) -> u32 {
             GetProcessMitigationPolicy(GetCurrentProcess(), number(1) as i32, &mut value, 4);
             value << 16 | if answer != 0 { 0 } else { error }
         }
+        "wechsel" => {
+            if SetProcessMitigationPolicy(2, &number(1), 4) == 0 {
+                return 0x4000_0000 | GetLastError();
+            }
+            let (answer, mut value) = (SetProcessMitigationPolicy(2, &number(2), 4), 0);
+            let error = if answer != 0 { 0 } else { GetLastError() };
+            GetProcessMitigationPolicy(GetCurrentProcess(), 2, &mut value, 4);
+            value << 16 | error
+        }
         what => effect(what),
     }
 }
@@ -261,6 +283,18 @@ unsafe fn effect(what: &str) -> u32 {
             let data = VirtualAlloc(0, 4096, 0x3000, 4);
             let second = if VirtualProtect(data, 4096, 0x20, &mut old) != 0 { 0 } else { GetLastError() };
             first << 16 | second
+        }
+        // Four bits each: what the thread hears when it asks for the exception, if code works then, whether the exception is read back, what it hears when it
+        // gives it back, if code still works, and then the same for a wrong size and a wrong value.
+        "thread" => {
+            let (thread, mut value) = (GetCurrentThread(), 7);
+            let short = |error: u32| match error { 0 => 0, 5 => 1, 24 => 2, 50 => 3, 87 => 4, 1655 => 5, _ => 15 };
+            let set = |value: u32, size: u32| short(if SetThreadInformation(thread, 2, &value, size) != 0 { 0 } else { GetLastError() });
+            let code = || short(if VirtualAlloc(0, 4096, 0x3000, 0x20) != 0 { 0 } else { GetLastError() });
+            let mut all = alloc::vec![set(1, 4), code()];
+            all.push(if GetThreadInformation(thread, 2, &mut value, 4) != 0 { value } else { 8 | short(GetLastError()) });
+            all.extend([set(0, 4), code(), set(1, 8), set(2, 4)]);
+            all.iter().fold(0, |sum, one| sum << 4 | one & 15)
         }
         // Ein Abschnitt von vor der Regel geht weiter, ein neuer nicht mehr.
         "abschnitt" => {

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 const NEWER: &[u8] = include_bytes!("../../pruef/neu.msix");
 const FRAME: &[u8] = include_bytes!("../../pruef/rahmen.msix");
+const NAMED: &[u8] = include_bytes!("../../pruef/names.msix");
 const OFF: u32 = 1117;
 const VERSION: Version = Version([10, 0, 19045, 0]);
 
@@ -143,6 +144,36 @@ fn in_the_start_menu() {
     assert_eq!(test(&|one| one.is_hidden = true), "");
     assert_eq!(test(&|one| one.is_classic = false), "");
 }
+/// By these names programs in packages start in the console.
+#[test]
+fn names_in_the_console() {
+    let mut disk = with(&[GOOD]);
+    let before = disk.all.clone();
+    let own = put(&mut disk, NAMED).unwrap();
+    let target = |disk: &mut Disk, name: &str| disk.read(&names::units(&format!("{ALIASES}\\{name}"))).map(|text| String::from_utf8(text).unwrap());
+    for name in ["nyuseven.exe", "CMD.exe"] {
+        assert_eq!(target(&mut disk, name), Ok(format!("{own}\\Programm.exe")));
+    }
+    // Another package wants one of them too, and one more. It only gets what is free.
+    let good = there(&mut disk).into_iter().find(|name| name.contains("Pruefung")).unwrap();
+    let manifest = disk.all.get_mut(&format!("{good}\\{MANIFEST}").to_lowercase()).unwrap().1.as_mut().unwrap();
+    let more = "<Extensions><ExecutionAlias Alias=\"nyuSeven.exe\"/><ExecutionAlias Alias=\"frei.exe\"/><ExecutionAlias Alias=\"..\\x.exe\"/></Extensions></Application>";
+    *manifest = String::from_utf8(manifest.clone()).unwrap().replace("</Application>", more).into_bytes();
+    clean(&mut disk).unwrap();
+    assert_eq!([target(&mut disk, "nyuseven.exe"), target(&mut disk, "frei.exe")], [Ok(format!("{own}\\Programm.exe")), Ok(format!("{good}\\Programm.exe"))]);
+    assert_eq!(disk.list(&names::units(ALIASES)).unwrap().len(), 3);
+    // Left behind by the version before, cut short, and from nobody
+    for (name, text) in [("nyuseven.exe", own.replace("1.2.3.4", "1.0.0.0") + "\\Alt.exe"), ("cmd.exe", own[..9].into()), ("fremd.exe", "Weg_1.0.0.0_x64__0\\a.exe".into())] {
+        disk.all.insert(format!("{ALIASES}\\{name}").to_lowercase(), (format!("{ALIASES}\\{name}"), Some(text.into_bytes())));
+    }
+    clean(&mut disk).unwrap();
+    assert_eq!([target(&mut disk, "nyuseven.exe"), target(&mut disk, "cmd.exe")], [Ok(format!("{own}\\Programm.exe")), Ok(format!("{own}\\Programm.exe"))]);
+    assert_eq!(target(&mut disk, "fremd.exe"), Err(2));
+    remove(&mut disk, &own).unwrap();
+    assert_eq!(target(&mut disk, "nyuseven.exe"), Ok(format!("{good}\\Programm.exe")));
+    remove(&mut disk, &good).unwrap();
+    assert!(disk.all.is_empty() && !before.is_empty(), "{:?}", disk.names());
+}
 #[test]
 fn from_a_bundle() {
     let mut disk = with(&[MANY]);
@@ -152,7 +183,12 @@ fn from_a_bundle() {
 #[test]
 fn power_cut() {
     type Work = fn(&mut Disk) -> Result<(), Refusal>;
-    let cases: [(&[&[u8]], Work); 4] = [
+    let cases: [(&[&[u8]], Work); 6] = [
+        (&[GOOD], |disk| put(disk, NAMED).map(drop)),
+        (&[GOOD, NAMED], |disk| {
+            let full = there(disk).into_iter().find(|name| name.contains("Names")).unwrap();
+            remove(disk, &full)
+        }),
         (&[], |disk| put(disk, GOOD).map(drop)),
         (&[FRAME], |disk| put(disk, LONG).map(drop)),
         (&[GOOD, FRAME], |disk| put(disk, NEWER).map(drop)),

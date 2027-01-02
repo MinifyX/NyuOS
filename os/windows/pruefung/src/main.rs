@@ -1087,6 +1087,8 @@ unsafe fn texts() {
     // Notepad++ sucht so den Dunkelmodus, den es hier nicht gibt. Eine andere Funktion unter der Nummer brächte es zum Absturz.
     let looks = LoadLibraryA(c"uxtheme.dll".as_ptr().cast());
     assert!(looks != 0 && [49, 104, 106, 132, 133, 135, 136].iter().all(|number| GetProcAddress(looks, *number as *const u8) == 0));
+    // The import library knows this one only by its number.
+    assert!(GetProcAddress(looks, 47 as *const u8) != 0 && GetProcAddress(looks, 47 as *const u8) == GetProcAddress(looks, c"DrawThemeBackgroundEx".as_ptr().cast()));
     let shell = LoadLibraryA(c"shell32.dll".as_ptr().cast());
     assert!(GetProcAddress(shell, 680 as *const u8) == GetProcAddress(shell, c"IsUserAnAdmin".as_ptr().cast()) && GetProcAddress(shell, 681 as *const u8) == 0);
     assert!(LoadLibraryA(c"fehlt.dll".as_ptr().cast()) == 0 && GetLastError() == 126);

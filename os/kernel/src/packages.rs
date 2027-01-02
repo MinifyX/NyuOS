@@ -15,6 +15,16 @@ pub fn package_of(path: &str) -> Option<&str> {
     let rest = path.get(..FOLDER.len()).filter(|start| start.eq_ignore_ascii_case(FOLDER)).and_then(|_| path[FOLDER.len()..].strip_prefix('\\'))?;
     rest.split_once('\\').map(|parts| parts.0)
 }
+/// The program behind a name from `ALIASES` in `paket`. `None` for every other path.
+pub fn behind_name(path: &str, who: &Token) -> Option<String> {
+    const NAMES: &str = r"C:\Programme\WindowsApps\Namen\";
+    let (folder, name) = path.split_at_checked(NAMES.len())?;
+    if !folder.eq_ignore_ascii_case(NAMES) || name.contains('\\') {
+        return None;
+    }
+    let text = crate::shell::files::open(path, who).filter(|file| file.size() < 1024)?.load().ok()?;
+    core::str::from_utf8(&text).ok().filter(|text| !text.is_empty()).map(|text| format!("{FOLDER}\\{text}"))
+}
 /// Ein großes Spiel braucht auf einem langsamen Laufwerk so lange.
 const PATIENCE: u64 = 3600 * SECOND;
 /// Ab dieser Größe dauert es so lange, dass jemand wissen will, ob etwas passiert.
@@ -257,6 +267,18 @@ pub fn test() {
     remove(&frame).unwrap();
     refused(remove(&frame), "nicht installiert");
     assert!(names().is_empty() && shown().is_empty(), "{:?}", names());
+
+    // By its other name it starts in the console, and the real `cmd` stays what it is. Ten is what comes from `cmd`, seven from the package.
+    let named = put("names").unwrap();
+    let say = |text: &str| String::from_utf8_lossy(&helper::run("cmd", format!("@echo off\r\n{text}\r\nexit\r\n").as_bytes(), Token::user(), 60 * SECOND, 1 << 16, false).unwrap()).into_owned();
+    let said = say("nyuseven\r\necho A%errorlevel%E\r\nnyuseven.exe x\r\necho B%errorlevel%E\r\ncmd /c exit 10\r\necho C%errorlevel%E\r\nwhere nyuseven\r\necho pakete|cmd /q /n");
+    assert!(said.lines().any(|line| line.trim() == named) && !said.lines().any(|line| line.trim() == "Namen"), "{said}");
+    assert!(["A7E", "B7E", "C10E", r"C:\Programme\WindowsApps\Namen\nyuseven.exe"].iter().all(|part| said.contains(part)), "{said}");
+    let (path, program) = (r"C:\Programme\WindowsApps\Namen\nyuseven.exe", format!(r"{FOLDER}\{named}\Programm.exe"));
+    assert!(behind_name(path, &Token::user()).as_deref() == Some(&*program) && behind_name(&program, &Token::user()).is_none());
+    assert!(behind_name(r"C:\Programme\WindowsApps\Namen\fehlt.exe", &Token::user()).is_none());
+    remove(&named).unwrap();
+    assert!(names().is_empty(), "{:?}", names());
 
     // Mittendrin beendet: Danach ist es ganz da oder gar nicht.
     let mut cut = 0;

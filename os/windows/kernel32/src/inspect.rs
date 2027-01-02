@@ -726,6 +726,29 @@ pub unsafe extern "system" fn GetProcessMitigationPolicy(process: u64, policy: u
     1
 }
 
+/// THREAD_INFORMATION_CLASS. The others are about memory priority and saving power, there is nothing like that here.
+const THREAD_CODE: u32 = 2;
+/// One thread asks to make code although its process gave that up. That works only where the rule allows such exceptions.
+#[bridge::export]
+pub unsafe extern "system" fn SetThreadInformation(thread: u64, kind: u32, value: *const u32, size: u32) -> i32 {
+    match kind {
+        THREAD_CODE => done(NtSetInformationThread(thread, nt::THREAD_DYNAMIC_CODE, value.cast(), size)),
+        _ => fail(ERROR_NOT_SUPPORTED),
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetThreadInformation(thread: u64, kind: u32, value: *mut u32, size: u32) -> i32 {
+    if kind != THREAD_CODE {
+        return fail(ERROR_NOT_SUPPORTED);
+    }
+    let mut answer = [0u64; 6];
+    let status = NtQueryInformationThread(thread, nt::THREAD_DYNAMIC_CODE, &mut answer, size, null_mut());
+    if status == Status::SUCCESS {
+        value.write_unaligned(answer[0] as u32);
+    }
+    done(status)
+}
+
 /// Was ein Programm sich wünscht. Seiten holt sich der Kernel hier nie zurück, es ändert also nichts.
 static WISHES: client::Mutex<[usize; 2]> = client::Mutex::new([50 << 12, 345 << 12]);
 #[bridge::export]

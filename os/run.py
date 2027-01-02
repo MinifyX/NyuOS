@@ -418,6 +418,9 @@ def signed_programs():
     return all
 
 
+PACKAGE_ROOTS = ("wurzel.bin", "names-root.bin")
+
+
 def roots(selftest):
     """Stammzertifikate zum schnellen Lesen: hintereinander, vor jedem die Länge. In den Tests gehört die Wurzel des Webservers in gegennetz.py dazu."""
     text = (ROOT / "daten/stammzertifikate.pem").read_text(encoding="utf-8")
@@ -425,7 +428,7 @@ def roots(selftest):
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
     # Die Wurzel der Pakete liegt schon in dieser Form da.
-    own = (ROOT / "paket/pruef/wurzel.bin").read_bytes() if selftest else b""
+    own = b"".join((ROOT / "paket/pruef" / name).read_bytes() for name in PACKAGE_ROOTS) if selftest else b""
     return b"".join(struct.pack("<I", len(one)) + one for one in all) + own
 
 
@@ -447,7 +450,7 @@ def shipped_roots():
 def authorities(selftest):
     """Wem NyuOS bei Programmen vertraut. In den Tests kommen deren eigene Wurzeln dazu, ohne Einschränkungen (`zert::lists::Rule::FREE`)."""
     # `wurzel.bin` hat seine Länge schon vorn stehen.
-    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], (ROOT / "paket/pruef/wurzel.bin").read_bytes()[4:]] if selftest else []
+    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], *((ROOT / "paket/pruef" / name).read_bytes()[4:] for name in PACKAGE_ROOTS)] if selftest else []
     return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
 
 
@@ -561,7 +564,7 @@ def build(selftest=False, measure=False):
     # Auch `Run` ist immer da, für den Benutzer legt ihn der Kernel an.
     files["Windows/Registry/Software/Microsoft/Windows/CurrentVersion/Run"] = {}
     # Installer lesen den Suchpfad von hier und hängen ihren Ordner an.
-    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme\0".encode("utf-16-le")
+    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme;C:\\Programme\\WindowsApps\\Namen\0".encode("utf-16-le")
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")

@@ -176,6 +176,7 @@ Some programs come as a package, with the ending `.msix`, `.appx`, `.msixbundle`
 - NyuOS cannot start apps that only want limited rights yet. It says so and does not install them.
 - An installed program is in the start menu. Right-click it and choose "Entfernen …" (remove) to get rid of it, NyuOS asks first.
 - To remove one, type `pakete entfernen` and its name in the console. `pakete` shows the names.
+- If a package brings its own names for the console, you can start its programs there with them, from any folder. If a name is already taken, the package installed first keeps it.
 
 Older programs often come as `.msi`, the package of the Windows Installer. A double-click is enough there too.
 

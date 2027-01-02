@@ -7,7 +7,10 @@ Danach sechs mit einem Zertifikat, das nur 2020 galt: mit gültigem Zeitstempel,
 Programm, mit einem von jemandem, der keine ausstellen darf, und eins, dessen Zertifikat Zeitstempel ausschließt.
 
 `python programme.py zeitstempel` erzeugt stattdessen nur zeitstempel.bin: zwei Stammzertifikate, dann eine Datei vom ersten mit einem Zeitstempel vom zweiten
-und eine umgekehrt. Die Zertifikate der Programme galten nur 2020."""
+und eine umgekehrt. Die Zertifikate der Programme galten nur 2020.
+
+`python programme.py policies` only makes policies.bin: a root, then programs whose certificate carries Microsoft's critical list of application policies.
+See `application_policies` in the tests for their order."""
 import hashlib, pathlib, struct, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).parent
@@ -121,6 +124,23 @@ with tempfile.TemporaryDirectory() as folder:
             clock = make(f"Zeit {other}", other, EC, "extendedKeyUsage=critical,timeStamping\n", **LONG)
             parts.append(signed(*own, [], stamp(b"20200601120000Z", *clock, [])))
         (HERE / "zeitstempel.bin").write_bytes(b"".join(struct.pack("<I", len(part)) + part for part in parts))
+        sys.exit()
+    if sys.argv[1:] == ["policies"]:
+        def listed(*purposes, raw=None):
+            body = raw if raw is not None else der(SEQ, *(der(SEQ, oid(one)) for one in purposes))
+            return "1.3.6.1.4.1.311.21.10=critical,DER:" + ":".join(f"{byte:02x}" for byte in body) + "\n"
+        SIGN, STORE, ANY, LIFE, SERVER = "1.3.6.1.5.5.7.3.3", "1.3.6.1.4.1.311.76.3.1", "1.3.6.1.4.1.311.10.12.1", "1.3.6.1.4.1.311.10.3.13", "1.3.6.1.5.5.7.3.1"
+        usual, year = "extendedKeyUsage=critical,codeSigning\n", {"start": "20200101000000Z", "end": "20210101000000Z"}
+        strict = make("Strenge Mitte", "Wurzel", EC, CA + usual + listed(SERVER), **LONG)[0]
+        clock = (*make("Zeit", "Wurzel", EC, "extendedKeyUsage=critical,timeStamping\n" + listed("1.3.6.1.5.5.7.3.8"), **LONG), [])
+        parts = [root]
+        for name, extra in [("Beide", usual + listed(SIGN, STORE)), ("Alle", usual + listed(ANY)), ("Nur Laden", usual + listed(STORE)),
+                            ("Andere", "extendedKeyUsage=serverAuth\n" + listed(SIGN)), ("Leer", usual + listed()), ("Kaputt", usual + listed(raw=b"\x30\x03\x06\x01"))]:
+            parts.append(signed(*make(name, "Mitte", EC, extra), [middle]))
+        parts.append(signed(*make("Unter", "Strenge Mitte", EC, usual), [strict]))
+        for name, purposes in [("Alt", [SIGN, STORE]), ("Kurz", [SIGN, LIFE])]:
+            parts.append(signed(*make(name, "Mitte", EC, usual + listed(*purposes), **year), [middle], stamp(b"20200601120000Z", *clock)))
+        (HERE / "policies.bin").write_bytes(b"".join(struct.pack("<I", len(part)) + part for part in parts))
         sys.exit()
     parts = [root]
     for name, kind, extra in [("RSA", RSA, "extendedKeyUsage=critical,codeSigning"), ("EC", EC, "extendedKeyUsage=codeSigning"), ("Server", EC, "extendedKeyUsage=serverAuth"),

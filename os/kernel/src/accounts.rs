@@ -134,7 +134,7 @@ fn filled(text: &str, lines: &[(String, String)]) -> String {
     done + rest
 }
 fn base_environment(who: &Token) -> String {
-    let mut text = String::from("ComSpec=C:\\Windows\\System32\\cmd.exe\0OS=Windows_NT\0Path=C:\\Windows\\System32;C:\\Programme\0PATHEXT=.COM;.EXE;.BAT;.CMD\0\
+    let mut text = String::from("ComSpec=C:\\Windows\\System32\\cmd.exe\0OS=Windows_NT\0Path=C:\\Windows\\System32;C:\\Programme;C:\\Programme\\WindowsApps\\Namen\0PATHEXT=.COM;.EXE;.BAT;.CMD\0\
         PROCESSOR_ARCHITECTURE=AMD64\0SystemDrive=C:\0SystemRoot=C:\\Windows\0HOMEDRIVE=C:\0windir=C:\\Windows\0\
         ProgramData=C:\\ProgramData\0ALLUSERSPROFILE=C:\\ProgramData\0");
     text += &format!("COMPUTERNAME={}\0NUMBER_OF_PROCESSORS={}\0", crate::computer::short(), crate::interrupts::core_count());

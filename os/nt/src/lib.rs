@@ -874,6 +874,8 @@ pub const THREAD_START: u32 = 9;
 pub const THREAD_TIMES: u32 = 1;
 /// Verbrauchte Takte: zusammen und die auf dem jetzigen Kern, beide je 64 Bit
 pub const THREAD_CYCLE_TIME: u32 = 23;
+/// May this thread make code although the rule for its process forbids it? 1 or 0
+pub const THREAD_DYNAMIC_CODE: u32 = 42;
 pub const PROCESS_CYCLE_TIME: u32 = 38;
 pub const FILE_DIRECTORY_INFORMATION: u32 = 1;
 /// Dasselbe mit mehr dahinter: Länge der erweiterten Merkmale, kurzer Name, Nummer der Datei. `NAMES` nennt nur die Namen.
