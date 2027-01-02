@@ -95,7 +95,7 @@ TESTS = {
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
     # Dateimanager und Speicherplatz
     "dateien": [OK, "dateimanager: OK", "Test Dateien: OK"],
-    "dateien-2": [OK, "dateivorschau: OK", "Test Dateien 2: OK"],
+    "dateien-2": [OK, "dateivorschau: OK", "dateiarchive: OK", "Test Dateien 2: OK"],
     "skripte": [OK, "Test Skripte: OK"],
     "schutz": [OK, "Signaturen: OK", "Virenschutz: OK", "Virenschutz, fremd: OK", "Test Virenschutz: OK"],
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.

@@ -41,7 +41,7 @@ impl Kind {
             "png" | "jpg" | "jpeg" | "gif" | "bmp" | "ico" | "webp" | "svg" | "tif" | "tiff" | "heic" | "avif" => Kind::Picture,
             "mp3" | "wav" | "flac" | "ogg" | "opus" | "m4a" | "aac" | "wma" | "mid" => Kind::Sound,
             "mp4" | "mkv" | "avi" | "mov" | "webm" | "wmv" | "m4v" | "mpg" | "mpeg" => Kind::Video,
-            "7z" | "zip" | "rar" | "gz" | "xz" | "tar" | "bz2" | "cab" | "zst" => Kind::Archive,
+            "7z" | "zip" | "rar" | "gz" | "xz" | "tar" | "bz2" | "cab" | "zst" | "tgz" | "tbz" | "tbz2" | "txz" | "tzst" => Kind::Archive,
             "iso" | "wim" | "img" | "vhd" | "vhdx" | "qcow2" => Kind::Disk,
             "txt" | "log" | "md" | "nfo" => Kind::Text,
             "doc" | "docx" | "docm" | "dotx" | "odt" | "rtf" => Kind::Paper,

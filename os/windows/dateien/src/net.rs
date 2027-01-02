@@ -443,8 +443,11 @@ const TITLE: &str = "Netzwerk";
 const FOOT: &str = "NyuOS meldet sich nur bei Geräten an, die du selbst verbunden hast.";
 /// Ein gefüllter Knopf für das, worum es geht
 pub fn main_button(ui: &mut Ui, area: Rect, action: Action, text: &str) {
+    filled_button(ui, area, action, text, COLOR);
+}
+pub fn filled_button(ui: &mut Ui, area: Rect, action: Action, text: &str, color: u32) {
     ui.item(area, action);
-    let back = grafik::readable(ui::tint().unwrap_or(COLOR));
+    let back = grafik::readable(ui::tint().unwrap_or(color));
     let back = if ui.hot(action) { grafik::mix(back, 0, 24) } else { back };
     if ui.focused(action) {
         ui.round(&area.grown(3), gui::BUTTON_RADIUS + 3, CANVAS, INK);

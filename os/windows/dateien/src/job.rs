@@ -39,13 +39,15 @@ enum Mood {
     Counting,
     Paused,
     Asking,
+    /// An archive needs a password.
+    Locked,
     /// Seit so vielen Sekunden kommt nichts.
     Stalled(u64),
     Fine,
 }
 fn mood(job: &State) -> Mood {
     let still = unsafe { GetTickCount64() }.saturating_sub(job.moved);
-    if jobs::paused() { Mood::Paused } else if job.question.is_some() { Mood::Asking } else if job.progress.counting { Mood::Counting } else if still > STALLED { Mood::Stalled(still / 1000) } else { Mood::Fine }
+    if jobs::paused() { Mood::Paused } else if job.question.is_some() { Mood::Asking } else if job.locked().is_some() { Mood::Locked } else if job.progress.counting { Mood::Counting } else if still > STALLED { Mood::Stalled(still / 1000) } else { Mood::Fine }
 }
 fn time(job: &State) -> Option<Time> {
     job.estimate.as_ref()?.time(job.worked)
@@ -57,6 +59,7 @@ fn words(job: &State) -> (String, String) {
         Mood::Counting => (format!("Zählt, bisher {}", count(job.progress.all_files as usize, "Datei", "Dateien")), String::new()),
         Mood::Paused => (time.filter(|time| time.high >= 10_000).map_or("Angehalten".into(), |time| format!("Angehalten, danach {}", time.text().replacen('N', "n", 1))), String::new()),
         Mood::Asking => ("Wartet auf dich".into(), now),
+        Mood::Locked => ("Wartet auf Kennwort".into(), now),
         Mood::Stalled(seconds) => ("Wartet auf das Laufwerk".into(), format!("Seit {seconds} Sekunden kommt nichts")),
         Mood::Fine => {
             let slower = job.estimate.as_ref().is_some_and(|estimate| estimate.slower());
@@ -67,8 +70,12 @@ fn words(job: &State) -> (String, String) {
 /// `4.812 von 8.240 Dateien, 11,2 GB von 19,4 GB`
 fn amounts(job: &State) -> String {
     let progress = &job.progress;
-    if progress.counting || progress.all_files == 0 {
+    if progress.counting || progress.all_files == 0 && progress.all_bytes == 0 {
         return String::new();
+    }
+    // Some archives only show while unpacking how many files are in them.
+    if progress.all_files == 0 {
+        return format!("{} von {}", size(progress.bytes), size(progress.all_bytes));
     }
     let files = format!("{} von {}", number(progress.files), count(progress.all_files as usize, "Datei", "Dateien"));
     if progress.all_bytes == 0 { files } else { format!("{files}, {} von {}", size(progress.bytes), size(progress.all_bytes)) }
@@ -175,7 +182,9 @@ impl App {
             if low == high { format!("Etwa {low}") } else { format!("{low} bis {high}") }
         };
         let left = (progress.all_files.saturating_sub(progress.files), progress.all_bytes.saturating_sub(progress.bytes));
-        let todo = count(left.0 as usize, "Datei", "Dateien") + &if progress.all_bytes > 0 { format!(", {}", size(left.1)) } else { String::new() };
+        let todo = if progress.all_files == 0 && progress.all_bytes > 0 { size(left.1) } else {
+            count(left.0 as usize, "Datei", "Dateien") + &if progress.all_bytes > 0 { format!(", {}", size(left.1)) } else { String::new() }
+        };
         let unknown = || String::from("Noch nicht klar");
         let rows = [("Fertig um", if jobs::paused() { "Erst wenn es weitergeht".into() } else { rest.map_or_else(unknown, done) }), ("Noch zu tun", todo), ("Läuft seit", lasted(job.worked)),
             ("Am Start", estimate.first().map_or_else(unknown, |time| format!("{} geschätzt", time.words()))), ("Gerade", text(name(&job.now)))];

@@ -70,11 +70,11 @@ impl Disk for Real {
     fn restore(&mut self, thrown: &Thrown, to: &[u16]) -> Result<(), u32> {
         unsafe { papierkorb::find(&thrown.now).ok_or(NOT_FOUND)?.restore(to) }
     }
-    fn pack(&mut self, all: &[Packed], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
-        archive::pack(all, to, go)
+    fn pack(&mut self, all: &[Packed], to: &[u16], seven: bool, lock: Option<&Lock>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
+        archive::pack(all, to, seven, lock, go)
     }
-    fn unpack(&mut self, from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
-        archive::unpack(from, to, go)
+    fn unpack(&mut self, from: &[u16], to: &[u16], password: Option<&[u8]>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
+        archive::unpack(from, to, password, go)
     }
 }
 pub fn now() -> u64 {
@@ -241,7 +241,13 @@ pub fn reason(error: u32) -> &'static str {
         145 => "darin ist noch etwas",
         223 => "ist zu groß für diesen Datenträger",
         archive::BROKEN => "das Archiv ist beschädigt",
-        archive::LOCKED => "braucht ein Kennwort",
+        LOCKED | LOCKED_NAMES => "braucht ein Kennwort",
+        WRONG => "das Kennwort stimmt nicht",
+        archive::CIPHER => "diese Verschlüsselung kennen wir noch nicht",
+        archive::METHOD => "so gepackt können wir es noch nicht lesen",
+        archive::LINK => "ist eine Verknüpfung, die es hier nicht gibt",
+        archive::MEMORY => "braucht zu viel Arbeitsspeicher",
+        archive::PART_MISSING => "ein Teil des Archivs fehlt",
         CHANGED => "hat sich unterdessen geändert",
         _ => "ließ sich nicht lesen oder schreiben",
     }

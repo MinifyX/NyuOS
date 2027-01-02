@@ -738,6 +738,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
         "dateivorschau" => manager::previews(),
+        "dateiarchive" => manager::foreign_archives(),
         "freigaben" => shares::run(),
         "freigaben-still" => shares::silent(),
         "firmware" => {
