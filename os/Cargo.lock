@@ -1308,6 +1308,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "usp10"
+version = "26.12.0-vorschau"
+dependencies = [
+ "base",
+ "bridge",
+ "client",
+ "nt",
+ "schriftsatz",
+ "truetype",
+]
+
+[[package]]
 name = "verbund"
 version = "26.12.0-vorschau"
 dependencies = [

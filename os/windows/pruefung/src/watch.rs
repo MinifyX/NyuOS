@@ -24,6 +24,7 @@ extern "system" {
 }
 #[bridge::import]
 #[link(name = "ntdll", kind = "raw-dylib")]
+#[allow(clashing_extern_declarations)]
 extern "system" {
     fn NtQueryInformationThread(thread: nt::Word, class: u32, buffer: *mut nt::Word, length: u32, needed: *mut u32) -> u32;
 }

@@ -78,6 +78,35 @@ pub fn own(mut build: impl FnMut(&mut Out)) -> Vec<u64> {
     memory
 }
 
+/// The other way round. Nothing if it is not such a number.
+pub fn oid_bytes(text: &[u8]) -> Option<Vec<u8>> {
+    let parts: Vec<u64> = core::str::from_utf8(text).ok()?.split('.').map(|part| part.parse().ok()).collect::<Option<_>>()?;
+    let [first, second, rest @ ..] = &parts[..] else { return None };
+    if *first > 2 || *first < 2 && *second >= 40 {
+        return None;
+    }
+    let mut all = Vec::new();
+    for value in core::iter::once(first * 40 + second).chain(rest.iter().copied()) {
+        let groups = (64 - value.leading_zeros()).div_ceil(7).max(1);
+        all.extend((0..groups).rev().map(|i| (value >> (7 * i)) as u8 & 127 | if i > 0 { 128 } else { 0 }));
+    }
+    Some(all)
+}
+/// A DER value of several parts: kind, length, content
+pub fn wrapped(kind: u8, parts: &[&[u8]]) -> Vec<u8> {
+    let length: usize = parts.iter().map(|part| part.len()).sum();
+    let mut all = alloc::vec![kind];
+    if length < 128 {
+        all.push(length as u8);
+    } else {
+        let bytes = length.to_be_bytes();
+        let bytes = &bytes[bytes.iter().take_while(|&&byte| byte == 0).count()..];
+        all.push(128 | bytes.len() as u8);
+        all.extend(bytes);
+    }
+    parts.iter().for_each(|part| all.extend(*part));
+    all
+}
 /// `1.2.840.113549`
 pub fn oid_text(oid: &[u8]) -> String {
     use core::fmt::Write;

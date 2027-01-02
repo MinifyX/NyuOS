@@ -13,15 +13,23 @@ const BAD_DEVICE: u32 = 2; // MMSYSERR_BADDEVICEID
 refuse! {
     // cfgmgr32, setupapi, hid
     NOT_SUPPORTED => u32 = 0x20 => CM_Get_Device_IDW(4) CM_Get_Device_Interface_List_SizeW(4) CM_Get_Device_Interface_ListW(5) CM_Register_Notification(4)
-        CM_Get_DevNode_PropertyW(6) CM_Get_Parent(3) CM_Locate_DevNodeW(3)
+        CM_Get_DevNode_PropertyW(6) CM_Get_Device_Interface_PropertyW(6) CM_Get_Parent(3) CM_Locate_DevNodeW(3)
         CM_Get_Child(3) CM_Get_Sibling(3) CM_Get_DevNode_Status(4) CM_Get_DevNode_Registry_PropertyW(6) CM_Get_Device_ID_ListW(4) CM_Get_Device_ID_List_SizeW(3) CM_Open_DevNode_Key(6)
         CM_Unregister_Notification(1);
-    NOT_SUPPORTED => u64 = NO_HANDLE => SetupDiGetClassDevsW(4) SetupDiCreateDeviceInfoList(2) SetupDiOpenDevRegKey(6);
+    NOT_SUPPORTED => u64 = NO_HANDLE => SetupDiGetClassDevsW(4) SetupDiGetClassDevsA(4) SetupDiCreateDeviceInfoList(2) SetupDiOpenDevRegKey(6);
     NOT_SUPPORTED => i32 = 0 => SetupDiDestroyDeviceInfoList(1) SetupDiOpenDeviceInfoW(5) SetupDiOpenDeviceInterfaceW(4) SetupDiEnumDeviceInfo(3) SetupDiEnumDeviceInterfaces(5) SetupDiGetDeviceInterfaceDetailW(6)
         SetupDiGetDevicePropertyW(8) SetupDiGetDeviceRegistryPropertyW(7);
-    NOT_SUPPORTED => u8 = 0 => HidD_FreePreparsedData(1) HidD_GetPreparsedData(2) HidD_GetAttributes(2) HidD_GetProductString(3) HidD_GetSerialNumberString(3);
+    NOT_SUPPORTED => u8 = 0 => HidD_FreePreparsedData(1) HidD_GetPreparsedData(2) HidD_GetAttributes(2) HidD_GetProductString(3) HidD_GetManufacturerString(3) HidD_GetSerialNumberString(3);
     NOT_SUPPORTED => u32 = 0xc011_0001 => HidP_GetCaps(2) HidP_GetButtonCaps(4) HidP_GetLinkCollectionNodes(3) HidP_GetScaledUsageValue(8)
-        HidP_GetUsageValue(8) HidP_GetUsagesEx(7) HidP_GetValueCaps(4);
+        HidP_GetUsages(8) HidP_GetUsageValue(8) HidP_GetUsagesEx(7) HidP_GetValueCaps(4);
+    NOT_SUPPORTED => u32 = 0 => HidP_MaxUsageListLength(3);
+    // xinput, dinput8: no driver for game controllers yet, so none is connected.
+    0 => u32 = 1167 => XInputGetState(2) XInputSetState(2) XInputGetCapabilities(3) XInputGetBatteryInformation(3) XInputGetKeystroke(3) XInputGetAudioDeviceIds(5)
+        XInputGetDSoundAudioDeviceGuids(3);
+    0 => () = () => XInputEnable(1);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DirectInput8Create(5);
+    // qwave: the network does not put one connection before another.
+    NOT_SUPPORTED => i32 = 0 => QOSCreateHandle(2) QOSCloseHandle(1) QOSAddSocketToFlow(6) QOSRemoveSocketFromFlow(4) QOSSetFlow(7) QOSQueryFlow(7);
     // Anweisungen aus einer .inf-Datei. Sie richten fast immer Treiber ein, und einen Rückgabewert gibt es nicht.
     NOT_SUPPORTED => () = () => InstallHinfSectionW(4) InstallHinfSectionA(4);
     // ktmw32: Änderungen an Dateien, die nur zusammen gelten
@@ -34,9 +42,12 @@ refuse! {
         AccessibleChildren(5) AccessibleObjectFromWindow(4) WindowFromAccessibleObject(2) InitPropVariantFromStringVector(3) PSGetPropertyKeyFromName(2)
         PSFormatForDisplayAlloc(4) PSGetPropertyDescriptionListFromString(3);
     NOT_SUPPORTED => u64 = 0 => LresultFromObject(3) UiaReturnRawElementProvider(4);
-    0 => i32 = 0 => UiaClientsAreListening(0);
+    // No name of a property or event is known yet.
+    0 => i32 = 0 => UiaClientsAreListening(0) UiaLookupId(2);
     // d3d11, d3dcompiler, d3d12: Fremde Programme kommen noch nicht an die Grafikkarte. Was ohne sie geht, steht in `surfaces.rs`.
-    NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDeviceAndSwapChain(12) D3D12CreateDevice(4);
+    NOT_SUPPORTED => u32 = 0x887a_0004 => D3D11CreateDeviceAndSwapChain(12) D3D12CreateDevice(4) D3D11On12CreateDevice(10);
+    NOT_SUPPORTED => u32 = 0x8000_4002 => CreateDirect3D11DeviceFromDXGIDevice(2) CreateDirect3D11SurfaceFromDXGISurface(2);
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3D12SerializeRootSignature(4);
     // dcomp: die neueren Fassungen
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DCompositionCreateDevice2(3) DCompositionCreateDevice3(3) DCompositionCreateSurfaceHandle(3);
     NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => D3DCompile(11);
@@ -70,7 +81,8 @@ refuse! {
     NOT_SUPPORTED => i32 = 0 => SymSrvGetFileIndexInfo(3);
     // pdh: Leistungswerte mitzählen. Der Status sagt, dass es den Dienst dafür auf dem Rechner nicht gibt.
     0 => u32 = 0x8000_07d0 => PdhOpenQueryW(3) PdhOpenQueryA(3);
-    0 => u32 = 0xc000_0bbc => PdhAddEnglishCounterW(4) PdhRemoveCounter(1) PdhCloseQuery(1) PdhCollectQueryData(1) PdhGetFormattedCounterValue(4);
+    0 => u32 = 0x8000_07d0 => PdhEnumObjectsW(6) PdhEnumObjectItemsW(9);
+    0 => u32 = 0xc000_0bbc => PdhGetCounterInfoW(4) PdhGetFormattedCounterArrayW(5) PdhAddEnglishCounterW(4) PdhRemoveCounter(1) PdhCloseQuery(1) PdhCollectQueryData(1) PdhGetFormattedCounterValue(4);
     // rpcrt4: wer hinter einem Aufruf steckt. Aufrufe von anderen Programmen gibt es noch nicht.
     0 => u32 = 1725 => I_RpcOpenClientProcess(3);
     // rpcrt4: Stellvertreter für Objekte in anderen Programmen, die aus einer eigenen Bibliothek kommen (MIDL). Anmelden geht noch nicht.
@@ -201,14 +213,14 @@ pub unsafe extern "system" fn ProcessPrng(buffer: *mut u8, size: usize) -> i32 {
 
 // ---- rpcrt4: UUIDs als Text ----
 type Uuid = [u8; 16];
-fn show(id: &Uuid) -> String {
+pub fn show(id: &Uuid) -> String {
     let mut text = format!("{:08x}-{:04x}-{:04x}-", u32::from_le_bytes([id[0], id[1], id[2], id[3]]), u16::from_le_bytes([id[4], id[5]]), u16::from_le_bytes([id[6], id[7]]));
     for (i, byte) in id[8..].iter().enumerate() {
         text += &format!("{}{byte:02x}", if i == 2 { "-" } else { "" });
     }
     text
 }
-fn parse(text: &str) -> Option<Uuid> {
+pub fn parse(text: &str) -> Option<Uuid> {
     let bytes = text.as_bytes();
     if bytes.len() != 36 || [8, 13, 18, 23].iter().any(|&at| bytes[at] != b'-') {
         return None;

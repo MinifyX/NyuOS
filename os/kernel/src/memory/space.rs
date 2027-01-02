@@ -39,6 +39,8 @@ pub struct Region {
     pub mapped: bool,
     /// Programm oder Bibliothek
     pub image: bool,
+    /// Placeholder
+    pub vacant: bool,
 }
 
 /// Eingeblendeter Teil eines Abschnitts
@@ -251,10 +253,10 @@ impl Space {
     }
     /// Makes this part a placeholder of its own, and with it the parts before and behind it separate. What was in it is gone.
     pub fn split(&mut self, start: u64, end: u64) -> Result<(), Status> {
-        if !self.contains(start, end) {
+        let (&base, &last) = self.regions.range(..=start).next_back().filter(|(_, &last)| start < last).ok_or(Status::MEMORY_NOT_ALLOCATED)?;
+        if start >= end || end > last {
             return Err(Status::UNABLE_TO_FREE_VM);
         }
-        let Some((&base, &last)) = self.regions.range(..=start).next_back() else { return Err(Status::MEMORY_NOT_ALLOCATED) };
         let Some(&holder) = self.holders.get(&base) else { return Err(Status::CONFLICTING_ADDRESSES) };
         if self.views.contains_key(&base) {
             return Err(Status::UNABLE_TO_DELETE_SECTION); // A view only goes as a whole.
@@ -273,21 +275,24 @@ impl Space {
     }
     /// Makes one placeholder out of several that lie side by side and cover exactly this range.
     pub fn merge(&mut self, start: u64, end: u64) -> Result<(), Status> {
-        let (mut at, mut parts) = (start, Vec::new());
-        while at < end && self.holders.get(&at) == Some(&Holder::Empty) {
-            parts.push(at);
+        // There may be any number of them, so they do not go into a list.
+        let (mut at, mut parts) = (start, 0);
+        while at < end && self.is_empty(at) {
+            parts += 1;
             at = self.regions[&at];
         }
-        if at != end || parts.len() < 2 {
+        if at != end || parts < 2 {
             return Err(Status::CONFLICTING_ADDRESSES);
         }
-        for part in &parts[1..] {
-            self.regions.remove(part);
-            self.holders.remove(part);
+        let mut at = self.regions[&start];
+        while at < end {
+            self.holders.remove(&at);
+            at = self.regions.remove(&at).unwrap_or(end);
         }
         self.regions.insert(start, end);
         Ok(())
     }
+
     /// Reserviert den nächsten freien Bereich.
     pub fn reserve(&mut self, size: u64) -> Result<u64, Status> {
         let mut at = self.base;
@@ -359,15 +364,23 @@ impl Space {
         }
     }
 
-    /// Liegt der Bereich vollständig in einer einzigen Reservierung?
+    /// Liegt der Bereich vollständig in einer einzigen Reservierung? A placeholder is none yet.
     pub fn contains(&self, start: u64, end: u64) -> bool {
-        start < end && self.regions.range(..=start).next_back().is_some_and(|(_, &e)| end <= e)
+        start < end && self.regions.range(..=start).next_back().is_some_and(|(base, &e)| end <= e && !self.is_empty(*base))
+    }
+    /// Does a placeholder begin here that nothing took the place of?
+    fn is_empty(&self, start: u64) -> bool {
+        self.holders.get(&start) == Some(&Holder::Empty)
+    }
+    /// Reserved, or a placeholder
+    pub fn is_taken(&self, address: u64) -> bool {
+        self.regions.range(..=address).next_back().is_some_and(|(_, &end)| address < end)
     }
 
     /// Belegt die Seiten von `start` bis `end` mit geleertem Speicher. Schon belegte
     /// behalten ihren Inhalt und bekommen die neuen Rechte.
     pub fn commit(&mut self, start: u64, end: u64, rights: Rights) -> Result<(), Status> {
-        if !self.contains(start, end) || self.holders.range(..=start).next_back().is_some_and(|(at, &holder)| holder == Holder::Empty && self.regions[at] > start) {
+        if !self.contains(start, end) {
             return Err(Status::CONFLICTING_ADDRESSES);
         }
         if self.view(start).is_some() {
@@ -806,26 +819,26 @@ impl Space {
         if shared::meets(start, start + PAGE) {
             let is_page = start == shared::START;
             return Region { start, end: if is_page { start + PAGE } else { shared::END }, base: shared::START, state: if is_page { State::Committed } else { State::Reserved },
-                rights: is_page.then_some(Rights::Read), mapped: false, image: false };
+                rights: is_page.then_some(Rights::Read), mapped: false, image: false, vacant: false };
         }
         match self.regions.range(..=start).next_back() {
             Some((&base, &end)) if start < end => {
                 if let Some(rights) = self.views.get(&base).and_then(|view| view.rights.as_ref()) {
                     let here = rights.range(..=start - base).next_back().map(|(_, &rights)| rights);
                     let stop = rights.range(start - base + 1..).next().map_or(end, |(&next, _)| end.min(base + next));
-                    return Region { start, end: stop, base, state: State::Committed, rights: here, mapped: true, image: false };
+                    return Region { start, end: stop, base, state: State::Committed, rights: here, mapped: true, image: false, vacant: false };
                 }
                 let (rights, stop) = match self.lazy(start) {
                     Some((_, lazy)) => self.uniform(lazy, base, start, end),
                     None => unsafe { paging::uniform(self.roots.kernel, start, end) },
                 };
                 let state = if rights.is_some() { State::Committed } else { State::Reserved };
-                Region { start, end: stop, base, state, rights, mapped: self.views.contains_key(&base), image: self.images.contains_key(&base) }
+                Region { start, end: stop, base, state, rights, mapped: self.views.contains_key(&base), image: self.images.contains_key(&base), vacant: self.is_empty(base) }
             }
             _ => {
                 let end = self.regions.range(start..).next().map_or(self.limit, |(&next, _)| next);
                 let end = if start < shared::START { end.min(shared::START) } else { end };
-                Region { start, end, base: 0, state: State::Free, rights: None, mapped: false, image: false }
+                Region { start, end, base: 0, state: State::Free, rights: None, mapped: false, image: false, vacant: false }
             }
         }
     }

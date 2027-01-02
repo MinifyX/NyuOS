@@ -31,8 +31,8 @@ pub mod ntdll {
         pub fn RtlSetHeapInformation(heap: u64, class: u32, value: u64, length: usize) -> Status;
         pub fn RtlQueryHeapInformation(heap: u64, class: u32, value: u64, length: usize, needed: *mut nt::Word) -> Status;
         pub fn NtPulseEvent(event: u64, previous: *mut u32) -> Status;
-        pub fn RtlNtStatusToDosError(status: Status) -> u32;
         pub fn NtUnmapViewOfSectionEx(process: u64, address: u64, flags: u32) -> Status;
+        pub fn RtlNtStatusToDosError(status: Status) -> u32;
         pub fn RtlAcquireSRWLockExclusive(lock: *mut usize);
         pub fn RtlReleaseSRWLockExclusive(lock: *mut usize);
         pub fn RtlInitializeCriticalSectionEx(section: *mut u8, spin: u32, flags: u32) -> Status;

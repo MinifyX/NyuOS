@@ -2450,6 +2450,7 @@ impl Call<'_> {
             State::Committed if region.image => (MEM_COMMIT, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             State::Reserved if region.image => (MEM_RESERVE, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             _ if region.mapped => (MEM_COMMIT, MEM_MAPPED, PAGE_READWRITE),
+            State::Reserved if region.vacant => (MEM_RESERVE, MEM_PRIVATE, PAGE_NOACCESS),
             State::Reserved => (MEM_RESERVE, MEM_PRIVATE, PAGE_READWRITE),
             State::Committed => (MEM_COMMIT, MEM_PRIVATE, PAGE_READWRITE),
         };
@@ -4073,11 +4074,9 @@ impl Call<'_> {
 
     fn allocate(&self) -> Outcome {
         let [handle, base, zero_bits, size, kind, protection] = self.arguments()?;
-        if zero_bits != 0 {
+        // Placeholders only work with `NtAllocateVirtualMemoryEx`.
+        if zero_bits != 0 || kind as u32 & (MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER) != 0 {
             return Err(Status::INVALID_PARAMETER);
-        }
-        if kind as u32 & (MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER) != 0 {
-            return Err(Status::INVALID_PARAMETER); // only with `NtAllocateVirtualMemoryEx`
         }
         self.allocate_in(handle, base, size, kind as u32, protection as u32, None)
     }
@@ -4107,6 +4106,7 @@ impl Call<'_> {
         }
         check_memory()?;
         let reserve = kind & MEM_RESERVE != 0 || base == 0;
+        // A placeholder may have been cut at any page.
         let start = base & !(if reserve && !replace { GRANULARITY } else { PAGE } - 1);
         let (start, end) = self.with_space(handle, |space| {
             let size = pages(start, base, size)?;
@@ -4161,7 +4161,7 @@ impl Call<'_> {
             check_memory()?; // The kernel remembers every part.
         }
         let size = self.with_space(handle, |space| {
-            if !space.contains(start, start.saturating_add(1)) {
+            if !space.is_taken(start) {
                 return Err(Status::MEMORY_NOT_ALLOCATED);
             }
             if space.view(start).is_some() || space.is_image(start) {
@@ -4189,6 +4189,9 @@ impl Call<'_> {
                         0 => whole.ok_or(Status::FREE_VM_NOT_AT_BASE)?,
                         _ => pages(start, base, size)?,
                     };
+                    if space.query(start).vacant {
+                        return Err(Status::MEMORY_NOT_ALLOCATED); // In a placeholder there is nothing yet.
+                    }
                     if !space.contains(start, start + size) {
                         return Err(Status::UNABLE_TO_FREE_VM);
                     }

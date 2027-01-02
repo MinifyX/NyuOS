@@ -189,7 +189,7 @@ pub extern "system" fn GetPixelFormat(_dc: u64) -> i32 {
     0
 }
 macro_rules! refuse {
-    ($($error:literal => $value:literal => $($name:ident($words:literal))*;)*) => { $($(
+    ($($error:literal => $value:expr => $($name:ident($words:literal))*;)*) => { $($(
         #[bridge::export]
         pub extern "system" fn $name(_: nt::Values<$words>) -> i32 {
             client::set_last_error($error);
@@ -198,6 +198,9 @@ macro_rules! refuse {
     )*)* };
 }
 refuse! {
+    // Talking to the driver of the graphics card without Direct3D. The number is STATUS_NOT_SUPPORTED.
+    50 => -0x3fff_ff45 => D3DKMTOpenAdapterFromLuid(1) D3DKMTOpenAdapterFromGdiDisplayName(1) D3DKMTOpenAdapterFromHdc(1) D3DKMTCloseAdapter(1) D3DKMTEnumAdapters(1)
+        D3DKMTEnumAdapters2(1) D3DKMTQueryAdapterInfo(1) D3DKMTQueryStatistics(1) D3DKMTGetMultiPlaneOverlayCaps(1) D3DKMTSetProcessSchedulingPriorityClass(2);
     // OpenGL
     50 => 0 => ChoosePixelFormat(2) SetPixelFormat(3) SwapBuffers(1) DescribePixelFormat(4);
     // Es gibt keine Dateien mit Farbprofilen,

@@ -477,6 +477,16 @@ pub unsafe extern "C" fn _lock(number: i32) {
 pub unsafe extern "C" fn _unlock(number: i32) {
     ntdll::RtlLeaveCriticalSection(LOCKS.0[number as usize % 64].get().cast());
 }
+/// The lock that `setlocale` and the C++ library share
+const LOCALE: i32 = 4;
+#[bridge::export]
+pub unsafe extern "C" fn _lock_locales() {
+    _lock(LOCALE);
+}
+#[bridge::export]
+pub unsafe extern "C" fn _unlock_locales() {
+    _unlock(LOCALE);
+}
 
 // Mit 32 Bit siehe handlers_32.rs. `setjmp` merkt sich alle Register, die eine Funktion erhalten muss. `longjmp` räumt
 // unterwegs auf, wenn im ersten Feld der Rahmen der Funktion steht. Bei 0 springt es einfach zurück.

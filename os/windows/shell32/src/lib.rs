@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod defaults;
 mod files;
+mod formats;
 mod info;
 mod link;
 mod notify;

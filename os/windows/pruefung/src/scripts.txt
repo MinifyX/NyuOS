@@ -1,0 +1,197 @@
+"a-b c/d" plain: 0 0lL/0 1lL/0 2lL/0 5lL/0 6lL/0 7lL/0
+"a-b c/d" left: 0 0lL/0 1lL/0 2lL/0 5lL/0 6lL/0 7lL/0
+"a-b c/d" right: 0 0lL/2 1lL/2 2lL/2 5lL/2 6lL/2 7lL/0
+"日本。語" plain: 0 0lL/0 2lL/0 3lL/0 4lL/0
+"日本。語" left: 0 0lL/0 2lL/0 3lL/0 4lL/0
+"日本。語" right: 0 0lL/2 2lL/2 3lL/2 4lL/0
+"a 1+2" plain: 0 0lL/0 2lL/0 3lL/0 4lL/0 5lL/0
+"a 1+2" left: 0 0lL/0 2lL/0 3lL/0 4lL/0 5lL/0
+"a 1+2" right: 0 0lL/2 2lL/2 5lL/0
+"אב 1+2" plain: 0 0rR/1 3lL/0 4lL/0 5lL/0 6lL/0
+"אב 1+2" left: 0 0rR/1 3lR/2 6lL/0
+"אב 1+2" right: 0 0rR/1 3lR/2 6lL/0
+"a (b) [c]" plain: 0 0lL/0 2lL/0 3lL/0 4lL/0 7lL/0 8lL/0 9lL/0
+"a (b) [c]" left: 0 0lL/0 2lL/0 3lL/0 4lL/0 7lL/0 8lL/0 9lL/0
+"a (b) [c]" right: 0 0lL/2 2lL/2 3lL/2 4lL/2 7lL/2 8lL/2 9lL/0
+"Hallo Welt" plain: 0 0lL/0 10lL/0
+"Hallo Welt" left: 0 0lL/0 10lL/0
+"Hallo Welt" right: 0 0lL/2 10lL/0
+"a" plain: 0 0lL/0 1lL/0
+"a" left: 0 0lL/0 1lL/0
+"a" right: 0 0lL/2 1lL/0
+"ab, 12 cd." plain: 0 0lL/0 2lL/0 4lL/0 7lL/0 9lL/0 10lL/0
+"ab, 12 cd." left: 0 0lL/0 2lL/0 4lL/0 7lL/0 9lL/0 10lL/0
+"ab, 12 cd." right: 0 0lL/2 2lL/2 4lL/2 7lL/2 9rR/1 10lL/0
+"  x  " plain: 0 0lL/0 5lL/0
+"  x  " left: 0 0lL/0 5lL/0
+"  x  " right: 0 0rR/1 2lL/2 3rR/1 5lL/0
+"אבג" plain: 0 0rR/1 3lL/0
+"אבג" left: 0 0rR/1 3lL/0
+"אבג" right: 0 0rR/1 3lL/0
+"ab אבג cd" plain: 0 0lL/0 3rR/1 7lL/0 9lL/0
+"ab אבג cd" left: 0 0lL/0 3rR/1 6lL/0 9lL/0
+"ab אבג cd" right: 0 0lL/2 2rR/1 7lL/2 9lL/0
+"אב 12 (גד)" plain: 0 0rR/1 3lL/0 6lL/0 7rR/1 9lL/0 10lL/0
+"אב 12 (גד)" left: 0 0rR/1 3lR/2 5rR/1 7rR/1 9rR/1 10lL/0
+"אב 12 (גד)" right: 0 0rR/1 3lR/2 5rR/1 7rR/1 9rR/1 10lL/0
+"e\u{301}a\u{308}" plain: 0 0lL/0 4lL/0
+"e\u{301}a\u{308}" left: 0 0lL/0 4lL/0
+"e\u{301}a\u{308}" right: 0 0lL/2 4lL/0
+"a\tb" plain: 0 0lL/0 1lL/0 2lL/0 3lL/0
+"a\tb" left: 0 0lL/0 1lL/0 2lL/0 3lL/0
+"a\tb" right: 0 0lL/2 1rR/1 2lL/2 3lL/0
+"x\r\ny" plain: 0 0lL/0 1lL/0 2lL/0 3lL/0 4lL/0
+"x\r\ny" left: 0 0lL/0 1lL/0 2lL/0 3lL/0 4lL/0
+"x\r\ny" right: 0 0lL/2 1rR/1 2rR/1 3lL/2 4lL/0
+"Ж я" plain: 0 0lL/0 3lL/0
+"Ж я" left: 0 0lL/0 3lL/0
+"Ж я" right: 0 0lL/2 3lL/0
+"漢字 かな" plain: 0 0lL/0 3lL/0 5lL/0
+"漢字 かな" left: 0 0lL/0 3lL/0 5lL/0
+"漢字 かな" right: 0 0lL/2 3lL/2 5lL/0
+"a😀b" plain: 0 0lL/0 1lL/0 3lL/0 4lL/0
+"a😀b" left: 0 0lL/0 1lL/0 3lL/0 4lL/0
+"a😀b" right: 0 0lL/2 1lL/2 3lL/2 4lL/0
+"1+2=3" plain: 0 0lL/0 1lL/0 2lL/0 3lL/0 4lL/0 5lL/0
+"1+2=3" left: 0 0lL/0 1lL/0 2lL/0 3lL/0 4lL/0 5lL/0
+"1+2=3" right: 0 0lR/2 3rR/1 4lR/2 5lL/0
+most 0: 80070057 0
+most 1: 80070057 0
+most 2: 8007000e 0
+most 3: 8007000e 0
+most 4: 0 2
+most 5: 0 2
+wrong: 80070057 80070057 80070057
+"a-b c/d" breaks: 0[4] 0[4] 0[4, 6, d] 0[4] 0[4], complex 1 1 0
+"日本。語" breaks: 0[4, d] 0[4] 0[4], complex 0 1 1
+"a 1+2" breaks: 0[4, 6] 0[4] 0[4] 0[4], complex 1 0 0
+"אב 1+2" breaks: 0[4, 4, 6] 0[4] 0[4] 0[4], complex 0 0 0
+"a (b) [c]" breaks: 0[4, 6] 0[4] 0[4] 0[4, 6, d] 0[4] 0[4], complex 1 1 0
+"Hallo Welt" breaks: 0[4, 4, 4, 4, 4, 6, d, 4, 4, 4], complex 1 1 0
+"a" breaks: 0[4], complex 1 1 1
+"ab, 12 cd." breaks: 0[4, 4] 0[4, 6] 0[4, 4, 6] 0[4, 4] 0[4], complex 1 0 0
+"  x  " breaks: 0[6, 6, d, 6, 6], complex 1 1 0
+"אבג" breaks: 0[4, 4, 4], complex 0 1 1
+"ab אבג cd" breaks: 0[4, 4, 6] 0[4, 4, 4, 6] 0[4, 4], complex 0 1 0
+"אב 12 (גד)" breaks: 0[4, 4, 6] 0[4, 4, 6] 0[4] 0[4, 4] 0[4], complex 0 0 0
+"e\u{301}a\u{308}" breaks: 0[4, 0, 4, 0], complex 0 1 1
+"a\tb" breaks: 0[4] 0[4] 0[4], complex 0 1 1
+"x\r\ny" breaks: 0[4] 0[4] 0[4] 0[4], complex 0 1 1
+"Ж я" breaks: 0[4, 6, d], complex 1 1 0
+"漢字 かな" breaks: 0[4, d, 6] 0[4, d], complex 0 1 0
+"a😀b" breaks: 0[4] 0[4, 0] 0[4], complex 0 1 1
+"1+2=3" breaks: 0[4] 0[4] 0[4] 0[4] 0[4], complex 1 0 0
+order [0, 0, 0]: 0 [0, 1, 2] [0, 1, 2]
+order [1, 1, 1]: 0 [2, 1, 0] [2, 1, 0]
+order [0, 1, 1, 0]: 0 [0, 2, 1, 3] [0, 2, 1, 3]
+order [1, 2, 2, 1, 1]: 0 [4, 3, 1, 2, 0] [4, 2, 3, 1, 0]
+order [0, 1, 2, 2, 3, 1, 0]: 0 [0, 5, 2, 3, 4, 1, 6] [0, 5, 2, 3, 4, 1, 6]
+order [2, 1, 2]: 0 [2, 1, 0] [2, 1, 0]
+order without targets: 80070057 80070057
+"a-b c/d" plain: 0 size 7 true, chars 7, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6] widths ["1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:7/0 free 0 true
+"a-b c/d" breaks: 0 size 7 true, chars 7, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6] widths ["1", "1", "1", "1", "1", "1", "1"] marks [4, 4, d, 6, d, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:7/0 free 0 true
+"a-b c/d" right: 0 size 7 true, chars 7, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6] widths ["1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:7/0 free 0 true
+"a-b c/d" clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99, 99, 99] widths ["1", "1", "1", "~0", "~0", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"a-b c/d" tab: 0 size 7 true, chars 7, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6] widths ["1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:7/0 free 0 true
+"a 1+2" plain: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"a 1+2" breaks: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] marks [4, 6, d, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"a 1+2" right: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"a 1+2" clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99] widths ["1", "1", "1", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"a 1+2" tab: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"a (b) [c]" plain: 0 size 9 true, chars 9, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:9/0 free 0 true
+"a (b) [c]" breaks: 0 size 9 true, chars 9, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1"] marks [4, 6, d, 4, 4, 6, d, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:9/0 free 0 true
+"a (b) [c]" right: 0 size 9 true, chars 9, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:9/0 free 0 true
+"a (b) [c]" clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99, 99, 99, 99, 99] widths ["1", "1", "1", "~0", "~0", "~0", "~0", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"a (b) [c]" tab: 0 size 9 true, chars 9, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:9/0 free 0 true
+"Hallo Welt" plain: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"Hallo Welt" breaks: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] marks [4, 4, 4, 4, 4, 6, d, 4, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"Hallo Welt" right: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"Hallo Welt" clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99, 99, 99, 99, 99, 99] widths ["1", "1", "1", "~0", "~0", "~0", "~0", "~0", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"Hallo Welt" tab: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"a" plain: 0 size 1 true, chars 1, valid 0 [0, 0] order [0] widths ["1"] carets 0-1 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:1/0 free 0 true
+"a" breaks: 0 size 1 true, chars 1, valid 0 [0, 0] order [0] widths ["1"] marks [4] carets 0-1 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:1/0 free 0 true
+"a" right: 0 size 1 true, chars 1, valid 0 [0, 0] order [0] widths ["1"] carets 0-1 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:1/0 free 0 true
+"a" clip: 0 size 1 true, chars 1, valid 0 [0, 0] order [0] widths ["1"] carets 0-1 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:1/0 free 0 true
+"a" tab: 0 size 1 true, chars 1, valid 0 [0, 0] order [0] widths ["1"] carets 0-1 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:1/0 free 0 true
+"ab, 12 cd." plain: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"ab, 12 cd." breaks: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] marks [4, 4, 4, 6, d, 4, 6, d, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"ab, 12 cd." right: 0 size 10 true, chars 10, valid 0 [0, 0] order [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 1-0 hits 0:10/0 0:9/1 0:9/0 0:1/0 0:9/0 free 0 true
+"ab, 12 cd." clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99, 99, 99, 99, 99, 99] widths ["1", "1", "1", "~0", "~0", "~0", "~0", "~0", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"ab, 12 cd." tab: 0 size 10 true, chars 10, valid 0 [0, 0] order [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] widths ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 5-6 6-7 7-8 8-9 9-10 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:10/0 free 0 true
+"  x  " plain: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"  x  " breaks: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] marks [6, 6, d, 6, 6] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"  x  " right: 0 size 5 true, chars 5, valid 0 [0, 0] order [4, 3, 2, 1, 0] widths ["1", "1", "1", "1", "1"] carets 5-4 4-3 2-3 2-1 1-0 hits 0:5/0 0:4/1 0:4/0 0:2/0 0:-1/1 free 0 true
+"  x  " clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99] widths ["1", "1", "1", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"  x  " tab: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"e\u{301}a\u{308}" plain: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 0, 1, 1] widths ["~1", "~1", "~1", "~1"] carets 0-1 0-1 1-2 1-2 hits 0:-1/1 0:0/0 0:0/2 0:4/0 0:4/0 free 0 true
+"e\u{301}a\u{308}" breaks: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 0, 1, 1] widths ["~1", "~1", "~1", "~1"] marks [4, 0, 4, 0] carets 0-1 0-1 1-2 1-2 hits 0:-1/1 0:0/0 0:0/2 0:4/0 0:4/0 free 0 true
+"e\u{301}a\u{308}" right: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 0, 1, 1] widths ["~1", "~1", "~1", "~1"] carets 0-1 0-1 1-2 1-2 hits 0:-1/1 0:0/0 0:0/2 0:4/0 0:4/0 free 0 true
+"e\u{301}a\u{308}" clip: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 0, 1, 1] widths ["~1", "~1", "~1", "~1"] carets 0-1 0-1 1-2 1-2 hits 0:-1/1 0:0/0 0:0/2 0:4/0 0:4/0 free 0 true
+"e\u{301}a\u{308}" tab: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 0, 1, 1] widths ["~1", "~1", "~1", "~1"] carets 0-1 0-1 1-2 1-2 hits 0:-1/1 0:0/0 0:0/2 0:4/0 0:4/0 free 0 true
+"a\tb" plain: 0 size 2 true, chars 3, valid 0 [0, 0] order [0, 1, 2] widths ["1", "0", "1"] carets 0-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:3/0 0:3/0 free 0 true
+"a\tb" breaks: 0 size 2 true, chars 3, valid 0 [0, 0] order [0, 1, 2] widths ["1", "0", "1"] marks [4, 4, d] carets 0-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:3/0 0:3/0 free 0 true
+"a\tb" right: 0 size 2 true, chars 3, valid 0 [0, 0] order [2, 1, 0] widths ["1", "0", "1"] carets 1-2 1-1 0-1 hits 0:1/1 0:2/0 0:2/1 0:1/0 0:1/0 free 0 true
+"a\tb" clip: 0 size 2 true, chars 3, valid 0 [0, 0] order [0, 1, 2] widths ["1", "0", "1"] carets 0-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:3/0 0:3/0 free 0 true
+"a\tb" tab: 0 size 9 true, chars 3, valid 0 [0, 0] order [0, 1, 2] widths ["1", "7", "1"] carets 0-1 1-8 8-9 hits 0:-1/1 0:0/0 0:0/1 0:1/0 0:3/0 free 0 true
+"x\r\ny" plain: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 1, 2, 3] widths ["1", "0", "0", "1"] carets 0-1 1-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:4/0 0:4/0 free 0 true
+"x\r\ny" breaks: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 1, 2, 3] widths ["1", "0", "0", "1"] marks [4, 4, 4, d] carets 0-1 1-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:4/0 0:4/0 free 0 true
+"x\r\ny" right: 0 size 2 true, chars 4, valid 0 [0, 0] order [3, 2, 1, 0] widths ["1", "0", "0", "1"] carets 1-2 1-1 1-1 0-1 hits 0:2/1 0:3/0 0:3/1 0:1/0 0:1/0 free 0 true
+"x\r\ny" clip: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 1, 2, 3] widths ["1", "0", "0", "1"] carets 0-1 1-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:4/0 0:4/0 free 0 true
+"x\r\ny" tab: 0 size 2 true, chars 4, valid 0 [0, 0] order [0, 1, 2, 3] widths ["1", "0", "0", "1"] carets 0-1 1-1 1-1 1-2 hits 0:-1/1 0:0/0 0:0/1 0:4/0 0:4/0 free 0 true
+"1+2=3" plain: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"1+2=3" breaks: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] marks [4, 4, 4, 4, 4] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+"1+2=3" right: 0 size 5 true, chars 5, valid 0 [0, 0] order [2, 3, 4, 1, 0] widths ["1", "1", "1", "1", "1"] carets 2-3 3-4 4-5 2-1 0-1 hits 0:3/1 0:4/0 0:4/1 0:0/0 0:3/0 free 0 true
+"1+2=3" clip: 0 size 3 true, chars 3, valid 0 [0, 0] order [0, 1, 2, 99, 99] widths ["1", "1", "1", "~0", "~0"] carets 0-1 1-2 2-3 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:3/0 free 0 true
+"1+2=3" tab: 0 size 5 true, chars 5, valid 0 [0, 0] order [0, 1, 2, 3, 4] widths ["1", "1", "1", "1", "1"] carets 0-1 1-2 2-3 3-4 4-5 hits 0:-1/1 0:0/0 0:0/1 0:2/0 0:5/0 free 0 true
+fit: 0 5 20, free 0
+without text 80070057, without glyphs 0, too few 80004005, without dc 8000000a
+empty 80070057, free nothing 80070057 80070057
+steps 0 5
+tabs 1 0 0: 0 121
+tabs 0 0 0: 0 17
+tabs 1 0 1: 0 109
+tabs 1 4 0: 0 11
+tabs 1 8 0: 0 21
+tabs 1 4 1: 0 10
+tabs 1 4 6: 0 10
+draw plain: 0 [true, false, true, false]
+draw clipped: 0 [false, true, false, false]
+draw selected: 0 [true, false, true, false]
+shape "abc d" 0+5: asks for the dc 0 5 [0, 1, 2, 3, 4] same true starts [1, 1, 1, 1, 1], place 0 ["1", "1", "1", "1", "1"] sum 5 00:0-1 00:1-2 00:2-3 00:3-4 00:4-5 00:5-5 0@-1/1 0@0/0 0@0/1 0@5/0 widths ["1", "1", "1", "1", "1"]
+shape "e\u{301}x" 0+2: knows 0 1 [0, 0] same false starts [1], place 0 ["1"] sum 1 00:0-1 00:0-1 00:1-1 0@-1/1 0@0/0 0@0/2 0@2/0 widths ["~1", "~1"]
+shape "e\u{301}x" 2+1: knows 0 1 [0] same true starts [1], place 0 ["1"] sum 1 00:0-1 00:1-1 0@-1/1 0@0/0 0@0/1 0@1/0 widths ["1"]
+shape "(ab)" 0+1: knows 0 1 [0] same false starts [1], place 0 ["1"] sum 1 00:1-0 00:0-0 0@1/0 0@0/1 0@0/0 0@-1/1 widths ["1"]
+shape "(ab)" 1+2: knows 0 2 [0, 1] same true starts [1, 1], place 0 ["1", "1"] sum 2 00:0-1 00:1-2 00:2-2 0@-1/1 0@0/0 0@0/1 0@2/0 widths ["1", "1"]
+shape "(ab)" 3+1: knows 0 1 [0] same false starts [1], place 0 ["1"] sum 1 00:1-0 00:0-0 0@1/0 0@0/1 0@0/0 0@-1/1 widths ["1"]
+shape "12" 0+2: knows 0 2 [0, 1] same true starts [1, 1], place 0 ["1", "1"] sum 2 00:0-1 00:1-2 00:2-2 0@-1/1 0@0/0 0@0/1 0@2/0 widths ["1", "1"]
+too few glyphs 8007000e
+height 0 true, properties 0 80070057
+map 0 true, unknown 1
+free 0 true 0
+justify [2, 4, 2, 2] 12: 0 [10, 17, 10, 10] [10, 17, 10, 10]
+justify [2, 4, 4, 2] 13: 0 [10, 11, 17, 10] [10, 11, 17, 10]
+justify [2, 2, 2, 2] 7: 0 [12, 7, 13, 10] [12, 7, 13, 10]
+justify [2, 4, 2, 2] -6: 0 [9, 4, 8, 8] [9, 4, 8, 8]
+justify [0, 4, 2, 2] 9: 0 [10, 14, 10, 10] [10, 14, 10, 10]
+justify [2, 2, 2, 2] -3: 0 [10, 4, 9, 9] [10, 4, 9, 9]
+justify [4, 1, 4, 4] 10: 0 [13, 8, 14, 10] [13, 8, 14, 10]
+justify [4, 1, 4, 1] 11: 0 [13, 9, 14, 10] [13, 9, 14, 10]
+justify [4, 4, 4, 4] 9: 0 [13, 8, 13, 10] [13, 8, 13, 10]
+justify [0, 0, 0, 0] 8: 1 [10, 5, 10, 10] [10, 5, 10, 10]
+justify [4, 1, 4, 4] -4: 0 [9, 4, 9, 9] [9, 4, 9, 9]
+digits 0: 0 10c01 100
+digits 1: 0 409 0
+digits 2: 0 409 100
+digits 3: 0 c01 100
+stream before the start 6
+stream missing: 6 untouched
+stream write: 6 untouched
+stream read: 6 untouched
+stream both: 6 untouched
+stream none: 6 untouched
+stream other: 6 untouched
+stream write again: 6 untouched
+stream read again: 6 untouched
+stream wrong: 6 6
+stand-in: 8 0
+fonts without a wish: 7 7 true true

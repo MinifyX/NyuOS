@@ -604,15 +604,19 @@ fn real_name(name: &str) -> &str {
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "imagehlp.dll" | "ndfapi.dll" | "tdh.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
+            | "imagehlp.dll" | "ndfapi.dll" | "tdh.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll"
+            | "xinput1_4.dll" | "xinput1_3.dll" | "xinput9_1_0.dll" | "dinput8.dll" | "qwave.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
         // Pseudo consoles to take along. The one that comes with a program brings its own console, and that needs a driver of Windows.
         "conpty.dll" => "sysmisc.dll",
         // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
         "shfolder.dll" => "shell32.dll",
-        _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
+        _ if name.starts_with("api-ms-win-shcore-scaling-") || name.starts_with("api-ms-win-ntuser-sysparams-") => "user32.dll",
+        // Groups of functions from `cfgmgr32` and from `shell32`
+        _ if name.starts_with("api-ms-win-devices-config-") => "sysmisc.dll",
+        _ if name.starts_with("api-ms-win-shcore-obsolete-") => "shell32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",
-        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
+        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-service-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
         _ if name.starts_with("api-ms-win-core-version-") || name.starts_with("api-ms-win-power-") => "sysmisc.dll",
         "combase.dll" => "ole32.dll",
         _ if name.starts_with("api-ms-win-core-winrt-") || name.starts_with("api-ms-win-core-com-") => "ole32.dll",
@@ -630,9 +634,9 @@ const ONLY_IN_BASE: [&str; 23] = ["AppContainerFreeMemory", "AppContainerLookupM
     "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 39] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 40] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
-    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
+    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "usp10.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
