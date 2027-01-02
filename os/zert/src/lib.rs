@@ -214,6 +214,8 @@ pub struct Certificate<'a> {
     depth: Option<usize>,
     usage: Option<u8>,
     purposes: Option<&'a [u8]>,
+    /// The same said once more in Microsoft's own extension (application policies). Certificates of the store carry both.
+    policies: Option<&'a [u8]>,
     limits: Option<&'a [u8]>,
     /// Wo Sperrlisten liegen und wer Auskunft gibt, noch ungelesen
     points: Option<&'a [u8]>,
@@ -308,7 +310,7 @@ impl<'a> Certificate<'a> {
         fields.maybe(0x81)?;
         fields.maybe(0x82)?;
         let mut new = Certificate { raw, body, method: method(Der(kind)), signature, issuer, serial, subject, from, until, owner, names: None, authority: false,
-            depth: None, usage: None, purposes: None, limits: None, points: None, access: None, rule: None };
+            depth: None, usage: None, purposes: None, policies: None, limits: None, points: None, access: None, rule: None };
         if let Some(extensions) = fields.maybe(0xa3)? {
             let mut outer = Der(extensions);
             let mut list = outer.inside(SEQUENCE)?;
@@ -334,6 +336,20 @@ impl<'a> Certificate<'a> {
                     ACCESS => {
                         new.access = Some(value);
                         false
+                    }
+                    APPLICATION_POLICIES => {
+                        let mut whole = Der(value);
+                        let list = whole.take(SEQUENCE)?;
+                        let mut entries = Der(list);
+                        // Twice, empty or damaged: nobody could say what it allows.
+                        if new.policies.is_some() || !whole.is_empty() || list.is_empty() {
+                            return None;
+                        }
+                        while !entries.is_empty() {
+                            entries.inside(SEQUENCE)?.take(OID)?;
+                        }
+                        new.policies = Some(list);
+                        true
                     }
                     _ => false,
                 };
@@ -380,18 +396,27 @@ impl<'a> Certificate<'a> {
         }
         value.is_empty().then_some(true)
     }
-    /// Ohne Angabe ist ein Zertifikat für alles gut.
+    /// Ohne Angabe ist ein Zertifikat für alles gut. Where both lists are there, both have to allow it. Windows only looks at the second one then.
     fn is_for(&self, purpose: &[u8]) -> bool {
-        let Some(purposes) = self.purposes else { return true };
-        let mut list = Der(purposes);
-        while let Some(oid) = list.take(OID) {
-            if oid == purpose || oid == ANY_PURPOSE {
-                return true;
-            }
-        }
-        false
+        let usual = self.purposes.is_none_or(|list| oids(list).any(|oid| oid == purpose || oid == ANY_PURPOSE));
+        usual && self.policies.is_none_or(|list| policies(list).any(|oid| oid == purpose || oid == ANY_POLICY))
+    }
+    /// Is exactly this purpose named in one of the two lists?
+    fn names_purpose(&self, purpose: &[u8]) -> bool {
+        self.purposes.is_some_and(|list| oids(list).any(|oid| oid == purpose)) || self.policies.is_some_and(|list| policies(list).any(|oid| oid == purpose))
     }
 }
+fn oids(list: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut list = Der(list);
+    core::iter::from_fn(move || list.take(OID))
+}
+fn policies(list: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let mut list = Der(list);
+    core::iter::from_fn(move || list.inside(SEQUENCE)?.take(OID))
+}
+/// szOID_APPLICATION_CERT_POLICIES: written like the certificate policies of RFC 5280, but it lists purposes
+const APPLICATION_POLICIES: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 21, 10];
+const ANY_POLICY: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 10, 12, 1];
 const ANY_PURPOSE: &[u8] = &[0x55, 0x1d, 37, 0];
 pub const SERVERS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 1];
 pub const PROGRAMS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 3];

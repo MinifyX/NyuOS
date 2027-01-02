@@ -161,9 +161,8 @@ fn judge(signed: Signed, roots: &Roots, now: u64) -> Result<Examined, Fault> {
     // Hier muss ausdrücklich dastehen, dass es für Programme gilt.
     let fault = if own.purposes.is_none() { Some(Fault::Purpose) } else { first.faults.first().copied() };
     let stamp = signed.stamp(roots).filter(|stamp| stamp.0 <= now);
-    if let (Some(purposes), Some(_), Some(&(then, _))) = (own.purposes, fault, stamp.as_ref()) {
-        let mut list = Der(purposes);
-        if !core::iter::from_fn(|| list.take(OID)).any(|oid| oid == LIFETIME) {
+    if let (Some(_), Some(_), Some(&(then, _))) = (own.purposes, fault, stamp.as_ref()) {
+        if !own.names_purpose(LIFETIME) {
             let old = trace(then);
             if old.faults.is_empty() {
                 return Ok(Examined { path: old.path, is_trusted: true, time: then, fault: None, stamp });

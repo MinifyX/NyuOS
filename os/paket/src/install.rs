@@ -14,6 +14,10 @@ const MARK: &str = ".fertig";
 /// Liegt im Ordner eines Pakets und nennt seine Programme fürs Startmenü, je Zeile Pfad und Titel mit einem Tabulator dazwischen. So muss der
 /// Kernel kein Manifest lesen.
 const PROGRAMS: &str = "NyuOS.Programme";
+/// Folder beside the packages, last in `Path`: one small file for every name by which a program in a package starts in the console. In it stands the
+/// path of the program, from the folder with all packages on. `kernel32` and the kernel start that one instead, see `launch` and `packages` there.
+/// No full name of a package looks like this, they all have underscores.
+pub const ALIASES: &str = "Namen";
 
 /// Der Ordner mit allen Paketen. Pfade gelten ab dort, leer ist er selbst. Fehler sind Nummern von Windows.
 pub trait Store {
@@ -103,6 +107,7 @@ fn look<S: Store>(store: &mut S) -> Result<(Vec<String>, Vec<(Path, bool)>), u32
         match (is_folder, is_whole) {
             (true, true) => done.push(text),
             (false, true) => {}
+            (true, false) if names::same(name, &names::units(ALIASES)) => {}
             _ => rest.push((name.clone(), *is_folder)),
         }
     }
@@ -165,7 +170,71 @@ pub fn clean<S: Store>(store: &mut S) -> Result<(), u32> {
     for one in all.iter().filter(|one| is_replaced(one, &all)) {
         result = result.and(take_away(store, &one.identity.full()));
     }
+    result.and(align(store))
+}
+/// Which names there should be, each with its program
+fn aliases(all: &[Manifest]) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for one in all {
+        for program in one.applications.iter().filter(|program| program.is_classic && !program.program.is_empty()) {
+            let target = format!("{}\\{}", one.identity.full(), names::text(&program.program));
+            found.extend(program.aliases.iter().map(|name| (name.clone(), target.clone())));
+        }
+    }
+    found
+}
+/// Makes the names match the installed packages. Whoever has a name keeps it, also in a newer version: Another package cannot take it away.
+fn align<S: Store>(store: &mut S) -> Result<(), u32> {
+    let top = names::units(ALIASES);
+    let wanted = aliases(&installed(store)?);
+    let is_there = store.list(&[])?.iter().any(|one| one.1 && names::same(&one.0, &top));
+    let old = if is_there { store.list(&top)? } else { Vec::new() };
+    let (mut result, mut kept): (_, Vec<Path>) = (Ok(()), Vec::new());
+    for (name, is_folder) in old {
+        let path = names::join(&top, &name);
+        if is_folder {
+            result = result.and(remove_tree(store, &path));
+            continue;
+        }
+        let target = String::from_utf8(store.read(&path)?).unwrap_or_default();
+        // After an update the version in the old path is gone, but the family is still the same.
+        let new = wanted.iter().find(|one| names::same(&names::units(&one.0), &name) && family_of(&one.1) == family_of(&target)).map(|one| &one.1);
+        if new == Some(&target) {
+            kept.push(name);
+        } else {
+            result = result.and(store.remove(&path, false));
+            if let Some(new) = new {
+                result = result.and(name_program(store, &path, new));
+                kept.push(name);
+            }
+        }
+    }
+    if !is_there && !wanted.is_empty() {
+        store.make_folder(&top)?;
+    }
+    for (name, target) in &wanted {
+        let name = names::units(name);
+        if !kept.iter().any(|old| names::same(old, &name)) {
+            result = result.and(name_program(store, &names::join(&top, &name), target));
+            kept.push(name);
+        }
+    }
+    if is_there && kept.is_empty() {
+        result = result.and(store.remove(&top, true));
+    }
     result
+}
+/// Name and maker of the package that a path leads into
+fn family_of(target: &str) -> Option<(&str, &str)> {
+    let mut parts = target.split_once('\\')?.0.split('_');
+    Some((parts.next()?, parts.nth(3)?))
+}
+/// Cut short by a power failure it leads nowhere. `align` sees that and writes it again.
+fn name_program<S: Store>(store: &mut S, path: &[u16], target: &str) -> Result<(), u32> {
+    let mut file = store.create(path)?;
+    let done = store.write(&mut file, target.as_bytes());
+    store.close(file)?;
+    done
 }
 
 /// Passt es zu diesem Rechner und zu dem, was schon da ist?
@@ -371,6 +440,7 @@ fn put<S: Store>(store: &mut S, package: &Package, source: &mut dyn Source, vers
         // Die neue Fassung gilt schon. Klappt es jetzt nicht, holt es `clean` nach.
         let _ = take_away(store, &old.identity.full());
     }
+    let _ = align(store);
     Ok(full)
 }
 /// Was in der Liste `PROGRAMS` steht. Ohne Titel gilt der Name, den das Programm selbst nennt.
@@ -393,7 +463,9 @@ pub fn remove<S: Store>(store: &mut S, full: &str) -> Result<(), Refusal> {
     if let Some(user) = all.iter().find(|one| is_enough(one, None) && !is_enough(one, Some(at))) {
         return Err(Refusal::NeededBy(user.identity.full()));
     }
-    Ok(take_away(store, &all[at].identity.full())?)
+    take_away(store, &all[at].identity.full())?;
+    let _ = align(store);
+    Ok(())
 }
 
 impl core::fmt::Display for Refusal {

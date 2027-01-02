@@ -328,3 +328,18 @@ pub unsafe extern "C" fn FDICopy(context: *mut Context, name: *const c_char, pat
     (context.close)(data);
     result.map_or_else(|failure| context.fail(failure), |()| 1)
 }
+
+// ---- Compression API: single blocks in XPRESS, LZMS and MSZIP. Nobody gets a decompressor, so the other two never see a valid one. ----
+macro_rules! refuse {
+    ($($error:expr => $($name:ident($words:literal))*;)*) => { $($(
+        #[bridge::export]
+        pub extern "system" fn $name(_: nt::Values<$words>) -> i32 {
+            client::set_last_error($error);
+            0
+        }
+    )*)* };
+}
+refuse! {
+    50 => CreateDecompressor(3); // ERROR_NOT_SUPPORTED
+    6 => Decompress(6) CloseDecompressor(1); // ERROR_INVALID_HANDLE
+}

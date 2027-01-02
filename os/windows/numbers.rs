@@ -7,6 +7,7 @@ const CDECL: u32 = u32::MAX;
 const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
     ("cabinet", &[
         ("FDICreate", 20, CDECL), ("FDIIsCabinet", 21, CDECL), ("FDICopy", 22, CDECL), ("FDIDestroy", 23, CDECL),
+        ("CreateDecompressor", 40, 12), ("Decompress", 43, 24), ("CloseDecompressor", 45, 4),
     ]),
     ("comctl32", &[
         ("InitCommonControls", 17, 0), ("TaskDialog", 344, 32), ("TaskDialogIndirect", 345, 16), ("LoadIconMetric", 380, 16), ("LoadIconWithScaleDown", 381, 20),

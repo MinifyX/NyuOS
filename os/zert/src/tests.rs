@@ -177,6 +177,17 @@ mod programs {
         assert!(!crate::trace(own, &[], &trusted, None, NOW).is_trusted);
         assert!(crate::path_to(std::slice::from_ref(clock), &trusted, "microsoft.com", NOW).is_none());
     }
+    /// Certificates of the Microsoft Store name their purposes a second time, in a critical extension of their own. Both lists have to allow programs.
+    #[test]
+    fn application_policies() {
+        let parts = split(include_bytes!("../pruef/policies.bin"));
+        let [root, both, any, store, other, empty, broken, below, old, short] = &parts[..] else { panic!() };
+        let trusted = roots(root);
+        for (name, file, wanted) in [("both", both, Ok("Beispiel GmbH")), ("any", any, Ok("Beispiel GmbH")), ("only the store", store, Err(Fault::Purpose)), ("only the second", other, Err(Fault::Purpose)),
+            ("empty", empty, Err(Fault::Broken)), ("broken", broken, Err(Fault::Broken)), ("issuer", below, Err(Fault::Purpose)), ("stamped", old, Ok("Beispiel GmbH")), ("lifetime", short, Err(Fault::Expired))] {
+            assert_eq!(signer(file, &trusted, NOW).as_deref(), wanted.as_ref().copied(), "{name}");
+        }
+    }
     #[test]
     fn nothing_may_change() {
         let parts = parts();

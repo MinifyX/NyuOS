@@ -1104,6 +1104,15 @@ pub extern "C" fn _lock_file(_file: *mut File) {
 pub extern "C" fn _unlock_file(_file: *mut File) {
     unsafe { start::_unlock(63) };
 }
+/// Parts of the C library that programs bring along hold this while they read the settings for a language.
+#[bridge::export]
+pub extern "C" fn _lock_locales() {
+    unsafe { start::_lock(12) };
+}
+#[bridge::export]
+pub extern "C" fn _unlock_locales() {
+    unsafe { start::_unlock(12) };
+}
 macro_rules! same {
     ($($name:ident = $target:ident ($($value:ident: $kind:ty),*) -> $result:ty;)*) => { $(
         #[bridge::export]

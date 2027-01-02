@@ -51,6 +51,10 @@ refuse! {
         GetThemeFilename(6) GetThemeInt(5) GetThemePosition(5) GetThemeString(6) GetThemeSysInt(3) GetThemeTextExtent(9) GetThemeTextMetrics(5)
         HitTestThemeBackground(10);
     0 => u32 = 0 => GetThemeSysBool(2);
+    // No window has an open theme, see `OpenThemeData`.
+    0 => u64 = 0 => GetWindowTheme(1);
+    // msdelta: differences between two files in Microsoft's own format, which nobody has described. Nothing here can read them.
+    NOT_SUPPORTED => i32 = 0 => ApplyDeltaProvidedB(10) GetDeltaInfoB(4);
     // powrprof: Schlafen kann NyuOS nur über das Startmenü.
     NOT_SUPPORTED => u8 = 0 => SetSuspendState(3);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
