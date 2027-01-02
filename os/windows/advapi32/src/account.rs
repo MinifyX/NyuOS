@@ -215,11 +215,6 @@ pub unsafe extern "system" fn LookupAccountNameW(_system: *const u16, name: *con
 
 /// Einzelne Rechte für Konten gibt es nicht, Konten verwalten die Einstellungen.
 #[bridge::export]
-pub unsafe extern "system" fn LsaOpenPolicy(_system: u64, _attributes: u64, _access: u32, policy: *mut u64) -> Status {
-    policy.write(0);
-    Status::ACCESS_DENIED
-}
-#[bridge::export]
 pub extern "system" fn LsaAddAccountRights(_policy: u64, _sid: *const u8, _rights: u64, _count: u32) -> Status {
     Status::ACCESS_DENIED
 }
@@ -229,14 +224,6 @@ pub unsafe extern "system" fn LsaEnumerateAccountRights(_policy: u64, _sid: *con
     rights.write(0);
     count.write(0);
     Status::ACCESS_DENIED
-}
-#[bridge::export]
-pub extern "system" fn LsaClose(_policy: u64) -> Status {
-    Status::INVALID_HANDLE
-}
-#[bridge::export]
-pub extern "system" fn LsaFreeMemory(_memory: u64) -> Status {
-    Status::SUCCESS
 }
 #[bridge::export]
 pub unsafe extern "system" fn LsaNtStatusToWinError(status: Status) -> u32 {

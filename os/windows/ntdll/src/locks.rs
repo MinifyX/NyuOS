@@ -4,9 +4,9 @@ use crate::{loader, strings::Counted, sync::*, unwind::RtlRaiseStatus, *};
 use alloc::vec::Vec;
 use core::cell::UnsafeCell;
 
-struct Shared(UnsafeCell<CriticalSection>);
+pub struct Shared(UnsafeCell<CriticalSection>);
 unsafe impl Sync for Shared {}
-static PEB: Shared = Shared(UnsafeCell::new(unsafe { core::mem::zeroed() }));
+pub static PEB: Shared = Shared(UnsafeCell::new(unsafe { core::mem::zeroed() }));
 
 pub unsafe fn start() {
     const PEB_LOCK: u64 = if size_of::<Word>() == 8 { 0x38 } else { 0x1c };

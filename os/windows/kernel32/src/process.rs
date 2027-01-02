@@ -376,7 +376,9 @@ pub unsafe extern "system" fn GetStartupInfoW(info: *mut client::Startup) {
     // Lage, Größe, Zeichen, Farbe und Merkmale, wie sie der angegeben hat, der uns gestartet hat
     let window = base::parameters::<[u32; 8]>(PARAMETERS_WINDOW).read();
     let [title, desktop] = [PARAMETERS_TITLE, PARAMETERS_DESKTOP].map(|offset| (*base::parameters::<nt::NativeText>(offset)).start as usize as Word);
-    info.write(client::Startup { window, title, desktop, show: base::parameters::<u16>(PARAMETERS_WINDOW + 32).read(),
+    let runtime = &*base::parameters::<nt::NativeText>(PARAMETERS_RUNTIME);
+    let more_data = if runtime.length == 0 { 0 } else { runtime.start as usize as Word };
+    info.write(client::Startup { window, title, desktop, more: runtime.length, more_data, show: base::parameters::<u16>(PARAMETERS_WINDOW + 32).read(),
         standard: [PARAMETERS_STDIN, PARAMETERS_STDOUT, PARAMETERS_STDERR].map(|offset| base::parameters::<nt::Word>(offset).read()), ..client::Startup::EMPTY });
 }
 #[bridge::export]

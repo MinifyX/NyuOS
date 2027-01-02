@@ -187,8 +187,6 @@ pub struct Process {
     /// Einstieg der `ntdll`. Dort beginnen alle Threads von Windows-Programmen, und dort
     /// kommen ihre Ausnahmen an. `None` bei Programmen, die direkt den Kernel benutzen.
     library: Option<u64>,
-    /// Ihr Anfang und ihre Größe
-    library_place: Option<(u64, u64)>,
     /// Hier liegt das Programm selbst.
     base: u64,
     /// Stapel seiner Threads, wenn niemand etwas anderes verlangt
@@ -323,6 +321,8 @@ pub struct Plan<'a> {
     pub window: [u32; 9],
     pub title: &'a [u16],
     pub desktop: &'a [u16],
+    /// Bytes the starter leaves for it. Programs in the style of Unix tell their copy this way that it is one.
+    pub runtime: &'a [u8],
     pub token: Arc<Token>,
     /// Siehe `Program::seat`
     pub seat: u32,
@@ -458,6 +458,7 @@ impl Process {
             window: [0; 9],
             title: &wide(path),
             desktop: &[],
+            runtime: &[],
             seat,
             desk: Some(station::first(seat)?),
             rules: 0,
@@ -507,9 +508,12 @@ impl Process {
         let same = near.clone().filter(|maker| maker.program.is_same_file(&program));
         let is_apart = plan.file.file().is_none_or(|file| [false, true].iter().any(|&is_32| pe::is_from_system(file, is_32)));
         let near = near.filter(|maker| same.is_some() || !is_apart && maker.program.is_beside(&program));
-        // Mit 32 Bit liegt alles dicht beieinander, da könnte das Programm sonst gerade dort landen, wo die `ntdll` hinsoll.
-        let clear = near.as_ref().and_then(|maker| maker.library_place);
-        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
+        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base) };
+        // All other libraries too: `fork` in Git Bash copies the memory of the starter and only works if everything lies in the same place.
+        // Its other programs, such as `ls`, get addresses inside `msys-2.0.dll` from it.
+        if let Some(maker) = &near {
+            maker.space.lock().iter().for_each(|other| space.place_like(other));
+        }
         let image = pe::load(plan.file, &mut space, kind)?;
         checked.holds(plan.file)?;
         let near = near.filter(|maker| maker.block_32.is_some() == image.is_32);
@@ -528,7 +532,7 @@ impl Process {
         };
 
         let texts = [plan.command_line, plan.path, plan.directory, plan.title, plan.desktop, plan.environment];
-        let size = TEXTS + texts.iter().map(|text| 2 * text.len() as u64 + 8).sum::<u64>();
+        let size = TEXTS + texts.iter().map(|text| 2 * text.len() as u64 + 8).sum::<u64>() + plan.runtime.len() as u64 + 16;
         let size = size.next_multiple_of(PAGE);
         // Dahinter dasselbe noch einmal mit 32 Bit. Die Texte sind dieselben.
         let more = if image.is_32 { 2 * PAGE } else { 0 };
@@ -537,15 +541,16 @@ impl Process {
         let parameters = block + PAGE;
         // Legt einen Text mit 0 ab und liefert die zwei Werte eines UNICODE_STRING.
         let mut at = block + TEXTS;
-        let mut place = |text: &[u16]| {
+        let mut place_bytes = |bytes: &[u8]| {
             // Dahinter steht schon eine 0, die Seiten sind neu.
-            let bytes = unsafe { core::slice::from_raw_parts(text.as_ptr().cast::<u8>(), size_of_val(text)) };
             space.write(at, bytes)?;
             let length = bytes.len() as u64;
             let result = (length & 0xffff | (length + 2 & 0xffff) << 16, at);
             at = (at + length + 2).next_multiple_of(8);
             Ok(result)
         };
+        let runtime = place_bytes(plan.runtime)?;
+        let mut place = |text: &[u16]| place_bytes(unsafe { core::slice::from_raw_parts(text.as_ptr().cast::<u8>(), size_of_val(text)) });
         let (command_line, path) = (place(plan.command_line)?, place(plan.path)?);
         let (directory, environment) = (place(plan.directory)?, place(plan.environment)?);
         let (title, desktop) = (place(plan.title)?, place(plan.desktop)?);
@@ -567,6 +572,8 @@ impl Process {
             (parameters + PARAMETERS_TITLE + 8, title.1),
             (parameters + PARAMETERS_DESKTOP, desktop.0),
             (parameters + PARAMETERS_DESKTOP + 8, desktop.1),
+            (parameters + PARAMETERS_RUNTIME, runtime.0),
+            (parameters + PARAMETERS_RUNTIME + 8, runtime.1),
             (parameters + PARAMETERS_ENVIRONMENT, environment.1),
             (parameters + PARAMETERS_ENVIRONMENT_SIZE, size_of_val(plan.environment) as u64),
         ] {
@@ -590,6 +597,7 @@ impl Process {
                 (parameters + PARAMETERS_COMMAND_LINE, &[command_line.0, command_line.1]),
                 (parameters + PARAMETERS_TITLE, &[title.0, title.1]),
                 (parameters + PARAMETERS_DESKTOP, &[desktop.0, desktop.1]),
+                (parameters + PARAMETERS_RUNTIME, &[runtime.0, runtime.1]),
                 (parameters + PARAMETERS_ENVIRONMENT, &[environment.1]),
                 (parameters + PARAMETERS_ENVIRONMENT_SIZE, &[size_of_val(plan.environment) as u64]),
             ] {
@@ -604,6 +612,10 @@ impl Process {
 
         let trace = trace::for_program(plan.trace.as_ref(), plan.file, plan.path, plan.command_line, &plan.token);
         let id = Id::new();
+        // On Windows the console itself knows whether it understands sequences, so whoever is started in there finds it the same way.
+        // `ls` in Git Bash relies on that for its colors.
+        let output = scheduler::program().filter(|maker| maker.process.tab.as_ref().zip(plan.tab.as_ref()).is_some_and(|(own, new)| Arc::ptr_eq(own, new)))
+            .map_or(nt::console::USUAL_OUTPUT, |maker| maker.process.console[1].load(Relaxed));
         let process = Arc::new(Process {
             id: id.0,
             _id: id,
@@ -619,7 +631,6 @@ impl Process {
             block,
             block_32,
             library: library.as_ref().map(|image| image.entry),
-            library_place: library.as_ref().map(|image| (image.base, image.size)),
             base: image.base,
             started: SystemTime::now(),
             ended: AtomicU64::new(0),
@@ -636,7 +647,7 @@ impl Process {
             guard: SpinLock::new(None),
             chosen: plan.chosen,
             fault: Mutex::new(None),
-            console: [nt::console::USUAL_INPUT, nt::console::USUAL_OUTPUT].map(AtomicU32::new),
+            console: [nt::console::USUAL_INPUT, output].map(AtomicU32::new),
             trace: Mutex::new(trace),
             member: Mutex::new(job::Member::default()),
             rules: Rules::new(plan.rules),
@@ -1068,11 +1079,14 @@ impl Thread {
 
     /// Bis hier darf der Stapel wachsen, darunter liegt die Reserve für einen Überlauf.
     fn floor(&self, space: &Space) -> u64 {
+        (self.stack.0 + STACK_GUARD + STACK_SPARE + self.guaranteed(space)).min(self.stack.1 - STACK_STEP)
+    }
+    /// What `SetThreadStackGuarantee` asked for, in whole pages
+    fn guaranteed(&self, space: &Space) -> u64 {
         let mut wanted = [0; 4];
         let place = self.block + if self.process.block_32.is_some() { BLOCK_32 + offset_32::TEB_STACK_GUARANTEE } else { TEB_STACK_GUARANTEE };
         let _ = space.read(place, &mut wanted);
-        let wanted = u64::from(u32::from_le_bytes(wanted)).min(MOST_GUARANTEED).next_multiple_of(PAGE);
-        (self.stack.0 + STACK_GUARD + STACK_SPARE + wanted).min(self.stack.1 - STACK_STEP)
+        u64::from(u32::from_le_bytes(wanted)).min(MOST_GUARANTEED).next_multiple_of(PAGE)
     }
     /// Ein Zugriff direkt unter dem belegten Teil des Stapels macht ihn größer. Weiter unten geht das wie bei Windows nur, wenn der
     /// Kernel selbst dorthin schreibt (`far`). `false`, wenn es nicht am Stapel liegt oder er schon so groß ist wie erlaubt.
@@ -1132,12 +1146,57 @@ impl Thread {
         }
         Ok(true)
     }
+    /// Where it was told to begin
+    pub fn begins_at(&self) -> u64 {
+        self.entry
+    }
     fn note_lowest(&self, space: &mut Space) -> Result<(), Status> {
-        space.write(self.block + TEB_STACK_LIMIT, &self.lowest.load(Relaxed).to_le_bytes())?;
+        self.note_limit(space, self.lowest.load(Relaxed))
+    }
+    fn note_limit(&self, space: &mut Space, lowest: u64) -> Result<(), Status> {
+        space.write(self.block + TEB_STACK_LIMIT, &lowest.to_le_bytes())?;
         match self.process.block_32 {
-            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(self.lowest.load(Relaxed) as u32).to_le_bytes()),
+            Some(_) => space.write(self.block + BLOCK_32 + offset_32::TEB_STACK_LIMIT, &(lowest as u32).to_le_bytes()),
             None => Ok(()),
         }
+    }
+    /// Where the program says its stack is: the lowest address it may ever reach, and the end
+    fn told_stack(&self, space: &Space) -> Result<(u64, u64), Status> {
+        let read = |place: u64, length: usize| {
+            let mut value = [0; 8];
+            space.read(self.block + place, &mut value[..length]).map(|()| u64::from_le_bytes(value))
+        };
+        Ok(match self.process.block_32 {
+            Some(_) => (read(BLOCK_32 + offset_32::TEB_STACK_WHOLE, 4)?, read(BLOCK_32 + offset_32::TEB_STACK_BASE, 4)?),
+            None => (read(TEB_STACK_WHOLE, 8)?, read(TEB_STACK_BASE, 8)?),
+        })
+    }
+    /// The first access to a page with `PAGE_GUARD` opens it. Usually the program hears of it. But if it has moved to a stack of its
+    /// own, as Git Bash does, that stack grows: the next pages below become guards, one and
+    /// what `SetThreadStackGuarantee` wants. Measured on real Windows, see `depth.rs`. `false` if this is no such page.
+    fn warn(&self, space: &mut Space, address: u64) -> Result<bool, Status> {
+        let page = address & !(PAGE - 1);
+        if !space.is_guard(page) {
+            return Ok(false);
+        }
+        space.protect(page, page + PAGE, Rights::Write)?;
+        let (whole, end) = self.told_stack(space)?;
+        // Our own stack grows without such pages, see `grow`.
+        if !(whole..end).contains(&page) || (self.stack.0..self.stack.1).contains(&page) {
+            return Err(Status::GUARD_PAGE_VIOLATION);
+        }
+        // The lowest page is never used.
+        let last = whole.next_multiple_of(PAGE) + PAGE;
+        let least = if self.process.block_32.is_some() { PAGE } else { 2 * PAGE };
+        let next = page.saturating_sub(PAGE + self.guaranteed(space).max(least));
+        if next >= last && space.commit(next, page, Rights::Guard).is_ok() {
+            self.note_limit(space, page)?;
+            return Ok(true);
+        }
+        // Full. What is left is for whoever handles that.
+        let lowest = if last < page && space.commit(last, page, Rights::Write).is_ok() { last } else { page };
+        self.note_limit(space, lowest)?;
+        Err(Status::STACK_OVERFLOW)
     }
 
     fn free_memory(&self) {
@@ -1237,7 +1296,7 @@ pub fn load(address: u64, write: bool) -> Result<bool, Status> {
 fn load_with(address: u64, write: bool, far: bool) -> Result<bool, Status> {
     let thread = current();
     let result = thread.process.space.lock().as_mut().map_or(Ok(false), |space| {
-        if thread.grow(space, address, far) {
+        if thread.grow(space, address, far) || thread.warn(space, address)? {
             return Ok(true);
         }
         space.load(address, write)
@@ -1267,7 +1326,7 @@ pub fn fetch(address: u64, write: bool, always: bool) -> Result<bool, Status> {
         return Ok(false);
     }
     match load_with(address, write, true) {
-        Err(status) if status != Status::PROCESS_IS_TERMINATING => Err(Status::IN_PAGE_ERROR),
+        Err(status) if !matches!(status, Status::PROCESS_IS_TERMINATING | Status::GUARD_PAGE_VIOLATION | Status::STACK_OVERFLOW) => Err(Status::IN_PAGE_ERROR),
         result => result,
     }
 }

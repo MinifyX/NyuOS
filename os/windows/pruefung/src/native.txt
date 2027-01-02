@@ -30,3 +30,7 @@ Stand: 0 8 [0, 0] [0, 1] 0 8 [1, 1] [1, 1], falsch c0000003 c0000004 c0000024
   Semaphore 0 8 [3, 9], Mutex 0 8 1 0, Mutex 0 8 0 1, Zeitgeber 0 16 true 0
 Speicher festhalten: 0 0 true 0, Nummern 0 0 true, Rechte 0 1 80000000, Rechte 0 0 80000000, Rechte 0 1 80000000, Rechte 0 0 0
 Registry: 0 c0000034 0, Transaktion 0
+Mit Ereignis lesen: 103, gesetzt 0, schreiben 0 3, warten 0, 0 3 [97, 98, 99]
+Schreiben: true, warten 0, 0 4, gegenüber 0 4 [100, 101, 102, 103], gesetzt 1
+Ohne Warten: 1, leer c00000d9, falsches Ereignis c0000024, schreiben 0 2, gesetzt 1
+Nichts: 0, schreiben 0 3, lesen c0000011

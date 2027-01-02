@@ -289,11 +289,19 @@ pub unsafe extern "system" fn NtOpenFile(file: *mut u64, access: u32, attributes
 #[bridge::export]
 pub unsafe extern "system" fn NtReadFile(file: u64, event: u64, routine: u64, context: u64, result: *mut Block, buffer: *mut u8, length: u32,
     offset: *const i64, key: u64) -> Status {
+    // With an event the result may come later, so the kernel writes the short form itself.
+    if event != 0 {
+        return real::NtReadFile(file, event, routine, context, result.cast(), buffer, length, offset, key);
+    }
     block(result, |own| real::NtReadFile(file, event, routine, context, own, buffer, length, offset, key))
 }
 #[bridge::export]
 pub unsafe extern "system" fn NtWriteFile(file: u64, event: u64, routine: u64, context: u64, result: *mut Block, buffer: *const u8, length: u32,
     offset: *const i64, key: u64) -> Status {
+    // With an event the result may come later, so the kernel writes the short form itself.
+    if event != 0 {
+        return real::NtWriteFile(file, event, routine, context, result.cast(), buffer, length, offset as usize as u64, key);
+    }
     block(result, |own| real::NtWriteFile(file, event, routine, context, own, buffer, length, offset as usize as u64, key))
 }
 #[bridge::export]

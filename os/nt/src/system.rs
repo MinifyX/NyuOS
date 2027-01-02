@@ -69,6 +69,8 @@ pub const PROCESS_WOW64: u32 = 26;
 pub const PROCESS_IMAGE_NAME: u32 = 27;
 pub const PROCESS_IMAGE_NAME_WIN32: u32 = 43;
 pub const PROCESS_COMMAND_LINE: u32 = 60;
+/// Only for the caller itself: the number of its console, 0 without one, then everybody in there, the newest first. 4 bytes each
+pub const PROCESS_CONSOLE: u32 = 0x4e01;
 
 /// `NtQueryInformationFile`: Prozesse, die diese Datei benutzen
 pub const FILE_PROCESS_IDS: u32 = 47;

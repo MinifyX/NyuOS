@@ -37,6 +37,7 @@ pub mod ntdll {
         pub fn RtlInitializeCriticalSectionEx(section: *mut u8, spin: u32, flags: u32) -> Status;
         pub fn RtlDeleteCriticalSection(section: *mut u8) -> Status;
         pub fn RtlEnterCriticalSection(section: *mut u8) -> Status;
+        pub fn RtlSetCurrentDirectory_U(name: *const nt::NativeText) -> Status;
         pub fn RtlLeaveCriticalSection(section: *mut u8) -> Status;
         pub fn RtlSleepConditionVariableCS(condition: *mut u32, section: *mut u8, timeout: *const i64) -> Status;
         pub fn RtlSleepConditionVariableSRW(condition: *mut u32, lock: *mut usize, timeout: *const i64,

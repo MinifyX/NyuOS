@@ -539,34 +539,7 @@ pub unsafe extern "system" fn RtlQueryRegistryValues(place: u32, name: *const u1
     result
 }
 
-// ---- Ordner, Speicher, Nummern ----
-/// Wie `SetCurrentDirectoryW`, und wie dort bleibt das Handle offen, damit niemand den Ordner löscht.
-#[bridge::export]
-pub unsafe extern "system" fn RtlSetCurrentDirectory_U(name: *const Counted<u16>) -> Status {
-    let Some(mut path) = path::full_path(units(name)) else { return Status::OBJECT_NAME_INVALID };
-    let whole: Vec<u16> = match path::is_share(&path) {
-        true => r"\??\UNC\".encode_utf16().chain(path[2..].iter().copied()).collect(),
-        false => r"\??\".encode_utf16().chain(path.iter().copied()).collect(),
-    };
-    let (text, mut folder) = (nt::Text::new(&whole), 0);
-    let status = NtOpenFile(&mut folder, nt::access::FILE_EXECUTE | nt::access::SYNCHRONIZE, &nt::Attributes::new(&text), &mut [0; 2], 3,
-        nt::FILE_DIRECTORY_FILE | nt::FILE_SYNCHRONOUS_NONALERT);
-    if status != Status::SUCCESS {
-        return status;
-    }
-    if path.len() > 3 && path.last() == Some(&0x5c) {
-        path.pop();
-    }
-    // Der alte Text bleibt absichtlich stehen, ein anderer Thread könnte ihn noch lesen.
-    let path = vec![path].leak()[0].as_slice();
-    base::parameters::<nt::NativeText>(PARAMETERS_DIRECTORY).write(nt::NativeText::new(path));
-    let place = base::parameters::<Word>(PARAMETERS_DIRECTORY + size_of::<nt::NativeText>() as u64);
-    let old = core::sync::atomic::AtomicPtr::from_ptr(place.cast()).swap(folder as usize as *mut u8, core::sync::atomic::Ordering::AcqRel);
-    if !old.is_null() {
-        NtClose(old as u64);
-    }
-    Status::SUCCESS
-}
+// ---- Speicher, Nummern ----
 /// Eine Nummer, die bis zum Neustart kein zweites Mal vorkommt. Die kleinen gehören den Privilegien.
 #[bridge::export]
 pub unsafe extern "system" fn NtAllocateLocallyUniqueId(id: *mut [u32; 2]) -> Status {

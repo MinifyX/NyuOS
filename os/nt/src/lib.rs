@@ -127,6 +127,7 @@ statuses! {
     CANCELLED = 0xc000_0120, "abgebrochen";
     HEAP_CORRUPTION = 0xc000_0374, "eigener Speicher beschädigt";
     NOT_FOUND = 0xc000_0225, "nicht gefunden";
+    GUARD_PAGE_VIOLATION = 0x8000_0001, "Warnseite berührt";
     DATATYPE_MISALIGNMENT = 0x8000_0002, "Falsche Ausrichtung";
     BUFFER_OVERFLOW = 0x8000_0005, "es ist noch mehr da";
     NO_MORE_ENTRIES = 0x8000_001a, "keine weiteren Einträge";
@@ -842,6 +843,8 @@ pub const PROCESS_TIMES: u32 = 4;
 /// So weit hinter dem TEB liegt bei 32-Bit-Programmen der, den sie selbst kennen.
 pub const BLOCK_32: u64 = 0x2000;
 pub const THREAD_BASIC_INFORMATION: u32 = 0;
+/// Where it began. Needs the full right to ask.
+pub const THREAD_START: u32 = 9;
 /// Beginn, Ende, Zeit im Kernel und im Programm, wie bei `PROCESS_TIMES`
 pub const THREAD_TIMES: u32 = 1;
 /// Verbrauchte Takte: zusammen und die auf dem jetzigen Kern, beide je 64 Bit
@@ -927,6 +930,8 @@ pub mod offset_64 {
     pub const PARAMETERS_DESKTOP: u64 = 0xc0;
     /// Titel für das erste Fenster, ohne Wunsch der Pfad des Programms
     pub const PARAMETERS_TITLE: u64 = 0xb0;
+    /// Bytes from the starter, `lpReserved2` of STARTUPINFO
+    pub const PARAMETERS_RUNTIME: u64 = 0xe0;
     pub const PARAMETERS_ENVIRONMENT_SIZE: u64 = 0x3f0;
     pub const PARAMETERS_SIZE: u64 = 0x480;
     pub const TEB_STACK_BASE: u64 = 0x08;
@@ -955,6 +960,8 @@ pub mod offset_32 {
     pub const PARAMETERS_WINDOW: u64 = 0x4c;
     pub const PARAMETERS_DESKTOP: u64 = 0x78;
     pub const PARAMETERS_TITLE: u64 = 0x70;
+    /// Bytes from the starter, `lpReserved2` of STARTUPINFO
+    pub const PARAMETERS_RUNTIME: u64 = 0x88;
     pub const PARAMETERS_ENVIRONMENT_SIZE: u64 = 0x290;
     pub const PARAMETERS_SIZE: u64 = 0x2a4;
     /// Kette der Ausnahmebehandlung, leer ist `u32::MAX`

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Konsole. Text ist überall UTF-8.
 use crate::*;
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec};
 use client::Mutex;
 use core::{ptr::null_mut, sync::atomic::{AtomicBool, Ordering::Relaxed}};
-use nt::{console::KEEP, offset::*, FILE_DEVICE_CONSOLE};
+use nt::{console::KEEP, offset::*, system::PROCESS_CONSOLE, FILE_DEVICE_CONSOLE};
 
 pub const INPUT: u32 = -10i32 as u32;
 pub const OUTPUT: u32 = -11i32 as u32;
@@ -95,6 +95,50 @@ pub unsafe extern "system" fn WriteConsoleW(handle: u64, buffer: *const u16, len
         count.write(if written != 0 { length } else { 0 });
     }
     written
+}
+/// The number of our console and everybody in there
+unsafe fn company() -> Vec<u32> {
+    let mut all = vec![0u32; 64];
+    loop {
+        let (length, mut needed) = (4 * all.len() as u32, 0);
+        let status = NtQueryInformationProcess(u64::MAX, PROCESS_CONSOLE, all.as_mut_ptr().cast(), length, &mut needed);
+        match status {
+            Status::SUCCESS => {
+                all.truncate(needed as usize / 4);
+                return all;
+            }
+            // Somebody may join in between, so leave some room.
+            Status::INFO_LENGTH_MISMATCH if needed > length => all.resize(needed as usize / 4 + 16, 0),
+            _ => return Vec::new(),
+        }
+    }
+}
+/// A console is a tab here, so no window belongs to it alone. As in the Windows Terminal, programs still get a number: some tell
+/// consoles apart by it, and without one they think there is none. Whoever wants to hide or move that window hears that it is not there.
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleWindow() -> u64 {
+    const FIRST: u32 = 0x4e00_0000;
+    match company().first() {
+        Some(&number) if number != 0 => (FIRST | number & 0xff_ffff).into(),
+        _ => 0,
+    }
+}
+#[bridge::export]
+pub unsafe extern "system" fn GetConsoleProcessList(list: *mut u32, length: u32) -> u32 {
+    if list.is_null() || length == 0 {
+        fail(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    let all = company();
+    let Some((_, all)) = all.split_first().filter(|(&number, _)| number != 0) else {
+        fail(6);
+        return 0;
+    };
+    // If they do not fit, the caller only hears how many there are.
+    if all.len() <= length as usize {
+        list.copy_from_nonoverlapping(all.as_ptr(), all.len());
+    }
+    all.len() as u32
 }
 /// CONSOLE_READCONSOLE_CONTROL
 #[repr(C)]

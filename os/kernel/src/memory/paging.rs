@@ -16,6 +16,8 @@ const HELD: u64 = 1 << 11;
 const TAKEN: u64 = PRESENT | HELD;
 /// Soll beschreibbar und ausführbar sein. In Wahrheit ist die Seite immer nur eins davon, siehe `turn`.
 const BOTH: u64 = 1 << 52;
+/// Only with `HELD`: The first access is reported and opens the page, see `Thread::warn`.
+const WARNS: u64 = 1 << 53;
 /// Setzt die CPU bei jedem Zugriff.
 const ACCESSED: u64 = 1 << 5;
 /// Setzt die CPU beim Schreiben.
@@ -299,6 +301,8 @@ pub enum Rights {
     Both,
     /// Belegt, aber jeder Zugriff scheitert. Nur für eigenen Speicher, nicht für Ansichten.
     Nothing,
+    /// The first access is reported, after that it is like `Write`. Only for own memory
+    Guard,
 }
 impl Rights {
     fn flags(self) -> u64 {
@@ -308,11 +312,12 @@ impl Rights {
             Rights::Execute => PRESENT | USER,
             Rights::Both => Rights::Write.flags() | BOTH,
             Rights::Nothing => HELD | NO_EXECUTE,
+            Rights::Guard => HELD | WARNS | NO_EXECUTE,
         }
     }
     fn of(entry: u64) -> Self {
         if entry & PRESENT == 0 {
-            return Rights::Nothing;
+            return if entry & WARNS != 0 { Rights::Guard } else { Rights::Nothing };
         }
         if entry & BOTH != 0 {
             return Rights::Both;

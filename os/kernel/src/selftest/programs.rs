@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Tests mit echten Programmen: Jedes darf nur sich selbst schaden.
 use super::{settled, disk::open, soon, test_name};
-use crate::{cpu, desktop, fat, interrupts, memory::{frames, kept, paging::{self, Rights}, pointer, section::Section, space::Space, stacks::Stack, PAGE},
+use crate::{cpu, desktop, fat, interrupts, memory::{frames, kept, paging::{self, Rights}, pointer, section::Section, space::{Reach, Space}, stacks::Stack, PAGE},
     pe, println, process::Process, scheduler::{sleep_until, spawn, NORMAL}, security::Token, syscall,
     time::{self, MILLISECOND}};
 use alloc::{format, sync::Arc, vec::Vec};
@@ -139,6 +139,7 @@ pub fn run() {
     // aufgehen. Ginge etwas verloren, fiele es in jeder auf.
     kept_libraries();
     large_libraries();
+    kept_places();
     let failed: Vec<_> = (0..3).map_while(|_| {
         settled(); // Was schon zu Ende ist, geht vorher weg. Danach kommt niemand mehr an den Schreibtisch.
         desktop::hold(address_space).err()
@@ -453,6 +454,39 @@ fn kept_libraries() {
     println!("Test gemerkte Bibliotheken: OK");
 }
 
+/// What a starter has loaded keeps its place in the program it starts, whatever gets a place before. With 32 bits everything lies
+/// close together, and without this it went wrong now and then.
+fn kept_places() {
+    const SIZE: u64 = 3 << 16;
+    for is_32 in [true, false] {
+        let (mut maker, mut child) = (Space::new().unwrap(), Space::new().unwrap());
+        let images: Vec<u64> = {
+            if is_32 { maker.restrict(false) }
+            (0..40).map(|_| maker.reserve_random(SIZE).unwrap()).collect()
+        };
+        images.iter().for_each(|&start| maker.set_image(start, None));
+        child.place_like(&maker);
+        if is_32 { child.restrict(false) }
+        let free = |start: u64, size: u64| images.iter().all(|&image| start + size <= image || image + SIZE <= start);
+        for round in 0..300 {
+            let size = (1 + round % 40) << 12;
+            let start = match round % 3 {
+                0 => child.reserve_random(size),
+                1 => child.reserve(size),
+                _ => child.find(size, Reach { low: 0, high: u64::MAX, step: 1 << 16 }).ok_or(Status::NO_MEMORY).and_then(|start| child.reserve_at(start, size).map(|()| start)),
+            };
+            assert!(free(start.unwrap(), size), "Platz einer Bibliothek vergeben");
+        }
+        images.iter().for_each(|&start| child.reserve_at(start, SIZE).unwrap());
+    }
+    // If nothing else is left, they do not hold it up.
+    let (mut maker, mut child) = (Space::new().unwrap(), Space::new().unwrap());
+    (maker.restrict(false), child.restrict(false));
+    let start = maker.reserve(1 << 30).unwrap();
+    maker.set_image(start, None);
+    child.place_like(&maker);
+    child.reserve(3 << 29).unwrap();
+}
 /// Adressräume: Nichts geht verloren, auch nicht bei weit verstreuten Seiten oder wenn
 /// mitten im Belegen der Speicher ausgeht.
 fn address_space() -> Result<(), alloc::string::String> {
@@ -502,7 +536,7 @@ fn address_space() -> Result<(), alloc::string::String> {
 
 /// Beschädigte Programmdateien werden mit dem richtigen Grund abgelehnt.
 fn broken_files() {
-    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None, clear: None });
+    let load = |file: &[u8]| pe::load(&file, &mut Space::new().unwrap(), pe::Kind::Program { fixed: true, base: None });
     let get = |at: usize| u32::from_le_bytes(ATTACK[at..at + 4].try_into().unwrap()) as usize;
     let header = get(0x3c);
     let (optional, directories) = (header + 24, header + 24 + 112);
@@ -550,9 +584,9 @@ fn broken_files() {
     assert!(load(&fixed).ok().unwrap().base == preferred);
     let mut space = Space::new().unwrap();
     space.reserve_at(preferred, PAGE).unwrap();
-    assert!(pe::load(&&fixed[..], &mut space, pe::Kind::Program { fixed: true, base: None, clear: None }).err() == Some(S::CONFLICTING_ADDRESSES));
+    assert!(pe::load(&&fixed[..], &mut space, pe::Kind::Program { fixed: true, base: None }).err() == Some(S::CONFLICTING_ADDRESSES));
     // Und wer zufällige Adressen verlangt, bekommt so eines gar nicht erst.
-    assert!(pe::load(&&fixed[..], &mut Space::new().unwrap(), pe::Kind::Program { fixed: false, base: None, clear: None }).err() == Some(S::CONFLICTING_ADDRESSES));
+    assert!(pe::load(&&fixed[..], &mut Space::new().unwrap(), pe::Kind::Program { fixed: false, base: None }).err() == Some(S::CONFLICTING_ADDRESSES));
     drop(space);
     assert!(load(ATTACK).ok().unwrap().base != load(ATTACK).ok().unwrap().base);
 

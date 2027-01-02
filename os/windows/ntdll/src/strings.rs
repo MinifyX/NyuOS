@@ -14,7 +14,7 @@ pub struct Counted<T> {
     pub text: *mut T,
 }
 impl Counted<u16> {
-    unsafe fn units(&self) -> &[u16] {
+    pub unsafe fn units(&self) -> &[u16] {
         if self.text.is_null() { &[] } else { core::slice::from_raw_parts(self.text, usize::from(self.length) / 2) }
     }
 }

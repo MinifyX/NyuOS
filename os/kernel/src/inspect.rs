@@ -154,6 +154,21 @@ pub fn find(own: &Arc<Process>, id: u64) -> Result<(Arc<Process>, u32), Status> 
     Ok((found, most))
 }
 
+/// The console of a program and who else is in it, as far as the program may see them
+pub fn console(own: &Arc<Process>) -> Vec<u32> {
+    let Some(tab) = own.tab() else { return vec![0] };
+    let mut all: Vec<u32> = Vec::new();
+    scheduler::visit_programs(|thread| {
+        let other = &thread.process;
+        if other.tab() == Some(tab) && !all.contains(&other.id) && may_see(own, other) {
+            all.push(other.id);
+        }
+    });
+    all.sort_unstable_by(|a, b| b.cmp(a));
+    all.insert(0, tab.wrapping_add(1).max(1));
+    all
+}
+
 type Listed = (Arc<Process>, Vec<(Arc<Thread>, Seen)>);
 /// Alle Programme, die der Aufrufer sehen darf
 fn programs(own: &Process) -> Vec<Listed> {

@@ -886,6 +886,7 @@ fn exception(frame: &mut Frame, from_user: bool) {
                 match process::load(address, frame.error & 2 != 0) {
                     Ok(true) | Err(Status::PROCESS_IS_TERMINATING) => return,
                     Ok(false) => {}
+                    Err(error @ (Status::GUARD_PAGE_VIOLATION | Status::STACK_OVERFLOW)) => status = error,
                     Err(error) => (status, cause) = (Status::IN_PAGE_ERROR, error),
                 }
             }

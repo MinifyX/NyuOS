@@ -333,6 +333,10 @@ unsafe fn start_in(order: Order, startup: &Startup, extra: &[[u64; 3]], result: 
         set(offset, u64::from(text.length) | u64::from(text.capacity) << 16);
         set(offset + 8, (&raw const text.start).cast::<u64>().read());
     }
+    if startup.more_data != 0 {
+        set(PARAMETERS_RUNTIME, u64::from(startup.more) | u64::from(startup.more) << 16);
+        set(PARAMETERS_RUNTIME + 8, startup.more_data as usize as u64);
+    }
     set(PARAMETERS_ENVIRONMENT, order.environment.as_ptr() as u64);
     set(PARAMETERS_ENVIRONMENT_SIZE, size_of_val(&order.environment[..]) as u64);
     for (i, pair) in startup.window.chunks(2).enumerate() {
