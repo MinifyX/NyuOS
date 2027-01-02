@@ -400,7 +400,7 @@ impl Dialog {
         for (item, control) in page.items.iter().zip(controls.iter()).filter(|(item, _)| item.visible) {
             let mut area = place(item);
             match item.kind {
-                Kind::Line => fill(dc, &Rect { bottom: area.top + 1, ..area }, GetSysColor(16)),
+                Kind::Line => fill(dc, &Rect { bottom: area.top + 1, ..area }, GetSysColor(10)),
                 Kind::Text | Kind::Link => {
                     const NO_PREFIX: i32 = 0x2_0000;
                     const NO_WRAP: i32 = 0x4_0000;

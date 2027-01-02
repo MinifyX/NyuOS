@@ -605,7 +605,7 @@ fn real_name(name: &str) -> &str {
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
             | "imagehlp.dll" | "ndfapi.dll" | "tdh.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll"
-            | "xinput1_4.dll" | "xinput1_3.dll" | "xinput9_1_0.dll" | "dinput8.dll" | "qwave.dll" => "sysmisc.dll",
+            | "xinput1_4.dll" | "xinput1_3.dll" | "xinput9_1_0.dll" | "dinput8.dll" | "qwave.dll" | "winscard.dll" | "xmllite.dll" | "dsound.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
         // Pseudo consoles to take along. The one that comes with a program brings its own console, and that needs a driver of Windows.
         "conpty.dll" => "sysmisc.dll",

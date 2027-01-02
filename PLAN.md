@@ -160,10 +160,10 @@ Einfache Fenster-Programme brauchen das alles nicht. Sie zeichnen über GDI (Win
 **Status on 1 January 2027.** The stages no longer run one after the other. What is next is decided by the list of big gaps and the order of steps, not by these numbers. nyuos.de no longer shows them (Mini: „vielleicht gar nicht "weg in 12 etappen" sondern anders anzeigen? Einfach was jetzt schon geht und was noch kommt aber übersichtlich dargestellt?“). It shows topics instead, from `STATE` in `web/gestaltung.py`, which changes with every merge that moves something from "still to come" to "works now".
 
 - **5 is done.** Small leftovers of RichEdit and `comctl32` stay open as step 5.3
-- **6 is under way:** accounts, file manager, system monitor, 32-bit programs, sound and printing to PDF are there. Missing: reliable installers, a film in VLC, real printers, Wi-Fi and Bluetooth
-- **7 is under way:** Git, Git Bash and Node.js run in the console. Missing: the window of its own for Git Bash (mintty), `npm`. Python is untested
+- **6 is under way:** accounts, file manager, system monitor, 32-bit programs, sound and printing to PDF are there. A film plays in VLC with sound (Jan 2, 2027). Missing: reliable installers, real printers, Wi-Fi and Bluetooth
+- **7 is under way:** Git, Git Bash and Node.js run in the console, Git Bash also in its window of its own (mintty). Missing: `npm`. Python is untested
 - **8 is under way:** the kernel is available on its own. Installing on a real PC and updating are missing
-- **9 is under way:** six browsers show pages and videos. Missing: smooth everyday use, VS Code and Discord
+- **9 is under way:** six browsers show pages and videos. VS Code opens with its terminal, Discord gets as far as its starting window. Missing: smooth everyday use, and Discord beyond that window
 - **10 to 12** have not begun
 
 - **Android-Apps (Frage vom 28.12.2026):** machbar, aber erst nach der Linux-Schicht. Apps brauchen Linux-Aufrufe, Binder und die ganze Android-Laufzeit darüber. Die Schicht selbst läuft bei uns im Kernel, wie die für Windows.
@@ -408,7 +408,7 @@ Erst die Grundfunktionen des Systems, dann große fremde Programme. Jeder Schrit
 | Z1 | Restzeit, die stimmt (Abschnitt 12, „Ladeanzeigen und Restzeit“): gemeinsame Schätzung und Anzeige, zuerst fürs Kopieren und Entpacken | braucht nichts, was fehlt, nur den Umzug des Repos. Vor Z2, das dieselbe Kiste benutzt |
 | Z2 | Dieselbe Anzeige beim Herunterladen, Installieren und bei Programm-Updates, über NyuKit auch in den eigenen Apps unter Windows | direkt nach 6.8 und X1, dort entstehen diese Vorgänge |
 | P1 | Fotos, Mediathek auf diesem PC (Abschnitt 12, „Fotos: Mediathek und Abgleich“): Zeitleiste, Alben, Favoriten, Bearbeiten ohne das Original anzufassen. Gebaut in [NyuPhotos](https://github.com/MinifyX/NyuPhotos), dort auch mit WebP, AVIF und TIFF. In NyuOS liegt bis zum Einbinden noch die ältere Fassung ohne diese drei. HEIC wartet auf die Klärung | braucht nichts, was fehlt. Vor 6.9, weil Video danach in dasselbe Fenster kommt |
-| 6.9 | Ton, dann Video in VLC | die VM reicht dafür, der Treiber für HD Audio gilt später auch auf echten PCs. **Stand 29.12.2026:** Ausgabe gebaut (Abschnitt 12, „Ton“) und mit Firefox und Chrome geprüft. Offen: Lautstärke, VLC, `dsound`, `xaudio2`, Klänge des Systems, Test auf echter Karte |
+| 6.9 | Ton, dann Video in VLC | die VM reicht dafür, der Treiber für HD Audio gilt später auch auf echten PCs. **Stand 29.12.2026:** Ausgabe gebaut (Abschnitt 12, „Ton“) und mit Firefox und Chrome geprüft. **Jan 2, 2027:** VLC plays films and music, `dsound` is built (no 3D sound, no effects, no recording). Open: `xaudio2`, a test on a real card |
 | M2 | Mikrofon (Aufnehmen und Erlaubnis gebaut, siehe 6.9), „Hey Mello“ und Sprache zu Text auf dem PC | baut direkt auf dem Ton auf, der Treiber für HD Audio ist dann frisch |
 | D1 | Teilen im selben Netz (Abschnitt 12, „Teilen“): Seite im Browser mit QR-Code oder Link, LocalSend, Quick Share, NyuOS zu NyuOS, Kollegen und Teams | direkt vor dem Drucken, denn beide brauchen dieselbe Gerätesuche im Heimnetz (mDNS). Kommt ohne WLAN-Treiber aus, ein Kabel zum Router genügt |
 | P2 | Fotos mit NAS, Immich und Nextcloud verbinden, nur ansehen und automatisch sichern | die Gerätesuche aus D1 findet NAS und Immich. Braucht Netzlaufwerke über SMB, die in dieser Liste noch keinen eigenen Schritt haben: Fehlen sie dann noch, beginnt P2 damit. Löscht bei keiner Quelle etwas. Dazu „Platz schaffen“ auf diesem PC, Personen und Suche von Immich und die Suche mit Mello, die es seit M1 gibt |
@@ -700,7 +700,7 @@ Bisher zeigte jeweils ein Programm, was fehlt. Das findet Lücken zu zufällig: 
 | `advapi32` (10 Programme) | 0 / 0 / 5 | 288 / 66 / 3 |
 | `gdi32` (12 Programme) | 11 abgestürzt | 1.553.767 / 13.976 / 2, davon 13.938 in `bitmap` |
 
-**Als Nächstes dort, nach Wirkung:** symbolische Verknüpfungen und der Rest der Dateifunktionen (`ReplaceFile`, `ReOpenFile`, verteiltes Lesen), `PAGE_GUARD`, Aktivierungskontexte, Debugger-Schnittstelle, `GetWriteWatch`, `CancelSynchronousIo`, Codepages 932 und 936, `CreateThreadpool`. Danach `ntdll`, `kernelbase` und `user32`.
+**Als Nächstes dort, nach Wirkung:** symbolische Verknüpfungen und der Rest der Dateifunktionen (`ReplaceFile`, `ReOpenFile`, verteiltes Lesen), `PAGE_GUARD`, Aktivierungskontexte, Debugger-Schnittstelle, `GetWriteWatch`, Codepages 932 und 936, `CreateThreadpool`. Danach `ntdll`, `kernelbase` und `user32`.
 
 ## 7. Rechtliche Regeln
 
@@ -793,10 +793,10 @@ Das sind die Programme, die die meisten Leute benutzen. Sie sollen auf jeden Fal
 | 1 | .NET | Konsole und Windows Forms laufen mit Wine Mono | WPF, Angebot zum Laden, siehe Abschnitt 21 |
 | 2 | Zen Browser | läuft | dieselben Hilfsprozesse wie bei Firefox, Videos mit H.264 (9.2a) |
 | 2 | Microsoft Edge | Lässt sich installieren und zeigt seine Startseite (31.12.2026) | Aktualisierung (`0xc06d007f`), Seiten aus dem Netz prüfen, danach dasselbe wie bei Chrome |
-| 2 | Discord | noch nicht ausprobiert | Electron, Mikrofon, Aktualisierung |
+| 2 | Discord | its starting window opens (Jan 2, 2027). Nobody has signed in yet, so chats, calls and the microphone are not checked | Electron, Mikrofon, Aktualisierung |
 | 2 | WhatsApp Web | noch nicht ausprobiert | läuft im Browser: QR-Code zeigen, verbunden bleiben, Mitteilungen, Dateien, Sprachnachrichten (Mikrofon, Opus). Danach als eigenes Fenster in „Nachrichten“ (C5). Den Code scannt nur Mini |
 | 2 | NanaZip (Mini, 1.1.2027) | noch nicht ausprobiert | Alternative zu 7-Zip, die Mini selbst benutzt. Offen (MIT, Teile von 7-Zip unter LGPL). Kommt als MSIX-Paket, verlangt Windows 10 Version 2004 und zeichnet seine Oberfläche mit XAML Islands, die fehlen noch. Zuerst die ZIP-Fassung ohne Installation und `NanaZipC.exe` in der Konsole, dann das Paket samt Kontextmenü |
-| 2 | VLC | starts and shows its window (Jan 1, 2027). Not checked yet: playing a film, the pale menu bar | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
+| 2 | VLC | plays H.264, VP9 and MP3 with picture and sound, also full screen and paused (Jan 2, 2027). It draws through GDI on the processor, `opengl32` and `d3d9` are missing. Open: in the test VM the sound has gaps of about 0.1 s, more when the PC is busy, the cause is not found yet; the privacy dialog of the first start does not get the keyboard; subtitles (`usp10` is there now, but nobody has looked at them in VLC yet) | Installer, Bild ohne Grafikkarte, Ton. VLC bringt seine Decoder selbst mit |
 | 2 | Git, Visual Studio Code | Git: `init`, `add`, `commit` and `log` work in the console, Git Bash runs there too: typing, colors, pipes, starting programs, Ctrl+C. Its own window (`git-bash.exe`, mintty) opens and works (Jan 2, 2027). VS Code: its window opens, files open, typing, saving and searching work, and so does the built-in terminal with the command prompt (Jan 2, 2027). Closing it ends all of it. Its default terminal is PowerShell, which is not there yet | Installer, bei VS Code Electron und das eingebaute Terminal |
 | 2 | Node.js | runs scripts in the console (Jan 1, 2027) | `npm`, network |
 | 2 | PowerShell | noch nicht ausprobiert | gemeint ist PowerShell 7: offen, bringt sein .NET selbst mit. Die ältere 5.1 gehört zu Windows und lässt sich nicht mitliefern |

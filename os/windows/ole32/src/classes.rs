@@ -590,6 +590,8 @@ fn built_in(class: &Guid) -> Option<Make> {
     const SHELL_LINK: Guid = guid(0x2_1401, 0, 0, SYSTEM);
     const DEFAULTS: Guid = guid(0x5912_09c7, 0x767b, 0x42b2, [0x9f, 0xba, 0x44, 0xee, 0x46, 0x15, 0xf2, 0xc7]);
     const SOUND_DEVICES: Guid = guid(0xbcde_0395, 0xe52f, 0x467c, [0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e]);
+    const DIRECT_SOUND: Guid = guid(0x47d4_d946, 0x62e8, 0x11cf, [0x93, 0xbc, 0x44, 0x45, 0x53, 0x54, 0, 0]);
+    const DIRECT_SOUND_8: Guid = guid(0x3901_cc3f, 0x84b5, 0x4fa4, [0xba, 0x35, 0xaa, 0x81, 0x72, 0xb8, 0xa0, 0x9b]);
     // Textdienste: Verwalter, Sprachen, Gruppen und Aussehen
     const TEXT_THREADS: Guid = guid(0x529a_9e6b, 0x6587, 0x4f23, [0xab, 0x9e, 0x9c, 0x7d, 0x68, 0x3e, 0x3c, 0x50]);
     const TEXT_PROFILES: Guid = guid(0x33c5_3a50, 0xf456, 0x4884, [0xb0, 0x49, 0x85, 0xfd, 0x64, 0x3e, 0xcf, 0xed]);
@@ -604,6 +606,8 @@ fn built_in(class: &Guid) -> Option<Make> {
         SHELL_LINK => Some(|interface, result| unsafe { shell(c"NyuShellLink", interface, result) }),
         DEFAULTS => Some(|interface, result| unsafe { shell(c"SHCreateAssociationRegistration", interface, result) }),
         SOUND_DEVICES => Some(|interface, result| unsafe { sound(interface, result) }),
+        DIRECT_SOUND => Some(|interface, result| unsafe { direct_sound(0, interface, result) }),
+        DIRECT_SOUND_8 => Some(|interface, result| unsafe { direct_sound(1, interface, result) }),
         IMAGING | IMAGING_2 => Some(|interface, result| unsafe { imaging(interface, result) }),
         TASKS => Some(|interface, result| unsafe { task_service(interface, result) }),
         OPEN_DIALOG => Some(|interface, result| unsafe { dialog(0, interface, result) }),
@@ -688,6 +692,13 @@ unsafe fn sound(interface: *const Guid, result: *mut u64) -> u32 {
         return CLASS_NOT_REGISTERED;
     }
     bridge::call!(make; unsafe extern "system" fn(*const Guid, *mut u64) -> u32; interface, result)
+}
+unsafe fn direct_sound(newer: i32, interface: *const Guid, result: *mut u64) -> u32 {
+    let make = GetProcAddress(LoadLibraryW(zero("dsound.dll").as_ptr()), c"NyuDirectSound".as_ptr().cast());
+    if make == 0 {
+        return CLASS_NOT_REGISTERED;
+    }
+    bridge::call!(make; unsafe extern "system" fn(i32, *const Guid, *mut u64) -> u32; newer, interface, result)
 }
 unsafe fn dialog(save: i32, interface: *const Guid, result: *mut u64) -> u32 {
     let make = GetProcAddress(LoadLibraryW(zero("comdlg32.dll").as_ptr()), c"NyuFileDialog".as_ptr().cast());

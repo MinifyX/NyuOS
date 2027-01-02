@@ -83,6 +83,9 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
     ]),
     ("sysmisc", &[
         ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
+        // dsound: its import library only knows numbers.
+        ("DirectSoundCreate", 1, 12), ("DirectSoundEnumerateA", 2, 8), ("DirectSoundEnumerateW", 3, 8), ("DirectSoundCaptureCreate", 6, 12), ("DirectSoundCaptureEnumerateA", 7, 8),
+        ("DirectSoundCaptureEnumerateW", 8, 8), ("GetDeviceID", 9, 8), ("DirectSoundFullDuplexCreate", 10, 40), ("DirectSoundCreate8", 11, 12), ("DirectSoundCaptureCreate8", 12, 12),
         // wldap32
         ("ldap_sslinit", 217, CDECL), ("ldap_set_option", 211, CDECL), ("ldap_simple_bind_s", 60, CDECL), ("ldap_bind_s", 45, CDECL), ("ldap_unbind_s", 46, CDECL),
         ("ldap_search_s", 50, CDECL), ("ldap_msgfree", 41, CDECL), ("ldap_err2string", 22, CDECL), ("ldap_first_entry", 26, CDECL), ("ldap_next_entry", 27, CDECL),

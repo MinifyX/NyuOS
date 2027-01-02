@@ -104,6 +104,15 @@ unsafe fn writing() {
     let file = fopen(name, c"ab".as_ptr());
     assert!(fwrite(c"und das bleibt\n".as_ptr().cast(), 1, 15, file) == 15 && fclose(file) == 0);
     assert!(read(c"rb") == b"Zeile 2\r\nund das bleibt\n");
+    // Programs built with MinGW lock an open file themselves, right behind what was public of FILE.
+    let files: [File; 4] = core::array::from_fn(|_| fopen(name, c"rb".as_ptr()));
+    for file in files {
+        let section = file.add(if size_of::<usize>() == 8 { 48 } else { 32 }).cast();
+        EnterCriticalSection(section);
+        assert!(fgetc(file) == 'Z' as i32);
+        LeaveCriticalSection(section);
+    }
+    assert!(files.into_iter().all(|file| fclose(file) == 0));
     assert!(fopen(name, c"wx".as_ptr()).is_null() && _errno().read() == 17);
     assert!(fopen(c"C:\\Windows\\x".as_ptr(), c"w".as_ptr()).is_null() && _errno().read() == 13);
     assert!(rename(name, c"anders".as_ptr()) == 0 && remove(name) == -1 && _errno().read() == 2);

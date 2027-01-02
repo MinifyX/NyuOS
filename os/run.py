@@ -90,7 +90,7 @@ TESTS = {
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     "hintergrund": [OK, "Test Hintergrund: OK"],
-    # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
+    # Vier Töne auf vier Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
     # Dateimanager und Speicherplatz
@@ -806,13 +806,13 @@ def second_screen(port):
 
 
 def check_sound(path):
-    """Misst in Schritten von 10 ms, ob die drei Töne aus `sound.rs` in der Aufnahme sind: Höhe und Lautstärke je Seite. Liefert, was fehlt."""
+    """Misst in Schritten von 10 ms, ob die vier Töne aus `sound.rs` in der Aufnahme sind: Höhe und Lautstärke je Seite. Liefert, was fehlt."""
     data = Path(path).read_bytes()[44:]
     data = data[:len(data) // 1920 * 1920]
     values = struct.unpack(f"<{len(data) // 2}h", data)
     # Je Ton: links Hertz und Höhe, rechts dasselbe
-    wanted = {"WASAPI": ((400, 16384), None), "waveOut": (None, (800, 8000)), "PlaySound": ((1000, 16384), (1000, 16384))}
-    waves = {hertz: [cmath.exp(-2j * math.pi * hertz * at / 48000) for at in range(480)] for hertz in (400, 800, 1000)}
+    wanted = {"WASAPI": ((400, 16384), None), "waveOut": (None, (800, 8000)), "DirectSound": ((600, 8000), (600, 4000)), "PlaySound": ((1000, 16384), (1000, 16384))}
+    waves = {hertz: [cmath.exp(-2j * math.pi * hertz * at / 48000) for at in range(480)] for hertz in (400, 600, 800, 1000)}
     def is_tone(side, tone):
         power = sum(value * value for value in side) / 480
         if not tone:

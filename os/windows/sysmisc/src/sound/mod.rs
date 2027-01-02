@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Ton für Programme: `wasapi` ist WASAPI (`mmdevapi`), `wave` das ältere `waveOut` und `PlaySound` aus `winmm`.
+//! Ton für Programme: `wasapi` ist WASAPI (`mmdevapi`), `direct` DirectSound, `wave` das ältere `waveOut` und `PlaySound` aus `winmm`.
 //! Der Kernel mischt nur eine einzige Form, umgerechnet wird hier. Aufnehmen läuft denselben Weg andersherum.
 mod convert;
+mod direct;
 mod math;
 mod wasapi;
 mod wave;
