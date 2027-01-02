@@ -4851,6 +4851,18 @@ Pro Ordner und pro Datei einstellbar, auch per Rechtsklick. Unterordner überneh
 - Das Windows-Dateiattribut „Inhalt nicht indizieren“ wird beachtet.
 - Jeder Benutzer sieht nur, worauf er Zugriff hat.
 
+### Network drives in the search (Mini, 2 January 2027)
+
+Mini: „Dann sollten wir für die Netzlaufwerke zumindest die Dateinamensuche mit reinmachen.“
+
+- **File names of connected network drives are found from the start,** once the search is switched on. Each drive can be taken out, or only some of its folders. Contents stay off and can be switched on for single folders, because every file would have to be fetched over the network
+- **How the list comes about:** read once in the background, slowly, and only over the home or company network, never over a metered connection or a VPN without asking. After that SMB tells about changes while the drive is connected, and a look now and then catches what was missed. The page shows how old the list is and has "Jetzt neu lesen"
+- **If the NAS can search by itself,** NyuOS asks it instead (Windows servers and Samba with an index can). Otherwise its own list
+- **While the drive is away** its results stay, grey and with "Nicht verbunden". Enter connects, and wakes the NAS if it can be woken (NE6)
+- A hit says on which drive it lies. Local ones come first, and a slow drive never holds the others up
+- Everybody only sees what they may see: the list belongs to the account and its sign-in at the server, is encrypted, and goes when the drive is removed
+- Steps: **NS1** row and switches in the mockup of the search · **NS2** list of names for SMB (exists since 30 December 2026), together with the search service for file names · **NS3** asking the server itself
+
 ### Text in Bildern und Scans (Wunsch vom 26.12.2026)
 
 NyuOS liest gedruckten Text aus Scans, Fotos und Screenshots. Umfang und Aussehen am 26.12.2026 freigegeben: `uebergabe/entwuerfe/texterkennung.png`. Gebaut ist nichts.
