@@ -3106,6 +3106,76 @@ Mini wants the picture frame as a real screensaver. Nothing is built. **Off at f
 | SV4 | `.scr` files, visualizer | SV2 |
 | SV5 | Sparing OLED screens, in the screen saver and every day | SV2, the kind of screen from its description (EDID) |
 
+### Network: encrypted DNS, proxy, finding devices, Wake on LAN (Mini, 2 January 2027)
+
+What exists: an address and DNS servers of your own for each network. What is missing is below.
+
+**DNS, encrypted.** Questions about names go out readable today.
+
+- **DNS over HTTPS and DNS over TLS** for each network: off, "when the server can do it", or "only encrypted", which rather finds nothing than asks openly. A choice of known services with who runs them and where, and one of your own by address. NyuOS sends nobody to a service by itself, the provider would see every question
+- **A name server at home stays in charge.** If a Pi-hole or a company server answers, NyuOS does not go past it. It finds out whether this server can be asked encrypted ([DDR, RFC 9462](https://www.rfc-editor.org/rfc/rfc9462)) and then uses that. Internal names and split DNS of a VPN keep their own way
+- **Manage it on one page:** servers and their order, names of your own (the page for `hosts` exists), a test field with the answer, the way it took and the time, emptying the memory. Checking signatures (DNSSEC) as a second step
+- For Windows programs through the usual functions, with `Get-DnsClient…` and `netsh` later
+
+**Proxy.**
+
+- **By hand:** HTTP, HTTPS and SOCKS5, exceptions, not for local addresses, per network, so that the one from work does not get in the way at home. Name and password are stored encrypted
+- **By itself:** settings script by address (PAC), and finding it (WPAD, over DHCP first, then DNS). Finding is on in private and company networks and off in public and unknown ones, because anybody there could slip one in. A script runs in a process without rights, with a time limit, and only learns the address it is asked about. The guard already warns of a proxy that suddenly appears
+- **Companies** can prescribe it (group policy), signing in at the proxy with Kerberos or NTLM comes with the company part
+- Programs get it from `WinHttpGetProxyForUrl`, `WinHttpGetIEProxyConfigForCurrentUser`, `InternetQueryOption` and the registry, all of which honestly refuse or say "none" today. Updates, curl and our own programs use the same
+- The page shows which proxy is used right now, where that comes from, and tests it
+
+**Finding devices in the network.** Today a network drive needs its name typed in.
+
+- "Netzwerk" in "Dateien" shows computers, NAS, printers, media devices and smart home centers with sign and name, a click connects. mDNS, WS-Discovery and SSDP, so it finds what announces itself. **NyuOS never tries out ports or addresses**
+- On only in private networks. Whether others see this PC is a switch of its own, off in public networks, and then no name goes out at all
+- New devices can be reported on request, a device can get a name of your own. What answers is only shown, never opened by itself. The same finder serves printers, sharing, AirPlay and Home Assistant (D1)
+
+**Wake on LAN, easy to set up.**
+
+- **Being woken:** one switch. NyuOS sets up the network card so that only the magic packet wakes it, and checks what it can: card, cable, sleep or switched off. What has to be changed in the BIOS or UEFI is explained with the name of the board, if known, because no program can set that for all. Then a **real test**: the PC goes to sleep and a phone or a second PC wakes it, guided step by step
+- **Waking others:** every device found or in "Verbindungen" can get "Aufwecken", the hardware address comes along by itself. Before connecting to a sleeping PC or NAS, NyuOS offers to wake it, in "Automationen" it is a step
+- **Honest limits:** over Wi-Fi only few devices can do it, from the internet only through a router that forwards it or the phone at home, and a laptop on battery mostly not
+
+| Step | What | Needs |
+|---|---|---|
+| NE1 | Clickable mockup of the four pages | nothing |
+| NE2 | Finding devices (mDNS, WS-Discovery), "Netzwerk" in "Dateien" | multicast, the same as D1 |
+| NE3 | Encrypted DNS and the page for it | nothing, TLS exists |
+| NE4 | Proxy by hand, for system and Windows programs | nothing |
+| NE5 | Proxy by itself: script and finding it | NE4, a small interpreter for the script |
+| NE6 | Waking others | NE2 |
+| NE7 | Being woken, with check and test | sleep on real PCs (8.4), drivers of the network cards |
+
+NE4 belongs to the big gaps, in many companies no program gets to the internet without it.
+
+### Screens: refresh rate, HDR and touch (Mini, 2 January 2027)
+
+Today the PC runs with what its firmware set up at startup, a choice needs the driver for the graphics card (NV4, later AMD and Intel). The page "Bildschirm" then gets all of it, for each screen on its own.
+
+- **Refresh rate:** every rate the screen offers, with what goes together: 144 Hz perhaps only with less resolution or another cable, and the page says so. After changing, NyuOS asks "Bleibt es so?" and goes back after 15 seconds if the picture stays black. NyuOS suggests the highest one that runs cleanly, since many screens stay at 60 Hz without being noticed. On battery it can go down by itself. Several screens run at their own rates
+- **Variable rate (VRR, FreeSync, Adaptive-Sync):** off, for games, or always, with the range of the screen. If it flickers, it can be switched off for one program
+- **HDR:** on, off, or only while a program or film needs it, per screen. How bright it should be: brightness of ordinary windows beside HDR, and setting it up with three test pictures (darkest, brightest, whole area bright), since what screens say about themselves is often wrong. Ordinary pictures keep their colors. What is not real HDR (HDR10, HLG, later Dolby Vision) is called that way. Screenshots of HDR look right
+- **The rest of the page:** resolution, scaling, rotation, color depth and range, color profile, night light, brightness over DDC/CI. Which cable and which standard is in use, in plain words
+- For programs through `EnumDisplaySettings`, `ChangeDisplaySettingsEx`, `DisplayConfig…`, `IDXGIOutput6` and the color spaces of DXGI
+
+**Touch screens.**
+
+- **Setting one up:** NyuOS recognizes it by itself. With several screens you touch each one once, so that it knows which touch belongs to which. Calibrating with a few points if a finger lands beside its place, putting back with one click, going back by itself if nobody answers
+- **Settings:** on and off, showing touches, long press as a right click, gestures with two to four fingers and from the edges, size of the targets, ignoring the palm beside a pen, left- or right-handed. A test area shows all fingers at once
+- **Everywhere:** on-screen keyboard when no real one is there, larger targets in tablet mode (section "Convertibles und Tablets"). Programs get `WM_POINTER`, `WM_TOUCH` and, if they know nothing of it, a mouse
+
+| Step | What | Needs |
+|---|---|---|
+| BS1 | Clickable mockup of the page, with HDR and touch | nothing |
+| BS2 | Resolution and refresh rate, asking and going back | NV4 |
+| BS3 | VRR | BS2 |
+| BS4 | HDR with setting up | BS2, color profiles (F1), 10 bit drawing in the kernel |
+| BS5 | Touch over USB, setting up, gestures | a driver for USB-HID touch, QEMU can imitate one |
+| BS6 | Touch over I2C in laptops | real devices |
+
+Game controllers have their own section with the steps SP1 to SP4.
+
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
 None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
