@@ -3054,6 +3054,32 @@ Mini wants all of them built in. Nothing is built yet, apart from exporting wall
 | TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
 | TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
 
+### Holiday mode (Mini, 2 January 2027)
+
+Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, nicht Easter Egg-mäßig, aber so quasi das Design irgendwie [...] überall so 'n bisschen angepasst ist“. One switch under "Aussehen", **off at first**. When it is on, NyuOS dresses up a little on its own around these days and goes back to normal afterwards. Nothing is built, apart from the falling snow on the lock screen, which can be used again.
+
+| Day | When | What changes |
+|---|---|---|
+| Halloween | from a few days before until 31 October | orange and violet, fog and bats in the distance, the evening comes a little darker |
+| St. Nicholas | the evening of 5 December and 6 December | a boot by the clock with something in it |
+| Christmas | 1 to 26 December | snow on the lock screen, a little snow on the edge of the bar, a string of lights, warm colors, a small door for each day in the calendar |
+| New Year's Eve and New Year | 31 December and 1 January | quiet fireworks at midnight on desktop and lock screen, sparks at the ring of the logo |
+
+- **Only a bit, and the same everywhere:** wallpaper, accent, the ring of the logo, bar, lock screen, calendar, a few sounds. Texts, buttons and places stay where they are, so nobody has to search, and text keeps its contrast. All drawings and sounds are our own
+- **Choose:** each day on its own, and how much: only colors, or colors with decoration and motion, sounds separately. "Look at it now" shows each day at any time of the year
+- **Your own choices go first.** A wallpaper or accent you set yourself stays, the decoration lies on top of it. Afterwards everything is exactly as before, also if the PC was off on the last day
+- **Never in the way:** no motion in games, full screen, presentations, on battery or with "Weniger Bewegung", no sounds with "Nicht stören". No messages and no advertising
+- **It is a theme with a date (TH1),** so later days can be added as files: Easter, carnival, Pride, festivals of other countries and religions, your own birthday. NyuOS does not guess what somebody celebrates, it is chosen. Days that move, such as Easter, are calculated
+
+| No. | Step | Depends on |
+|---|---|---|
+| HM1 | Clickable mockup of all four days, light and dark | nothing |
+| HM2 | The switch, colors, wallpaper and logo ring by date, going back exactly | TH1 |
+| HM3 | Decoration and motion on bar, lock screen and calendar, fireworks | HM2, effects (6.11) |
+| HM4 | Sounds, more days, your own | HM2 |
+
+HM2 is done when a test goes through a whole year, each day looks right, and on the day after every setting is as it was before.
+
 ### Style the start menu yourself (Mini, 2 January 2027)
 
 Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswählen kann, wie das aussehen soll?“ The model is the Start Menu Styler for Windhawk. There a mod changes the menu of Windows from outside. NyuOS draws its own menu, so this becomes a normal setting that no update breaks. Nothing is built, apart from choosing how the menu opens.
