@@ -1478,7 +1478,7 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 - **The warning before it says in plain words:** whoever switches this PC on is in, sees your files, mail and saved passwords, and can act as you. On laptops it is stricter: "If it gets stolen, everything is open." If the account is an administrator, that is added. Then one button to switch it on anyway, no second and third question
 - **It stays visible:** a yellow line in "Datenschutz & Sicherheit" and on the account, with "Ausschalten" right there. No messages that come again and again
 - **What is stored:** never the password itself, only the key that opens the account. With a TPM (E4) it is bound to this PC and an unchanged start. Without one it lies on the drive, and whoever takes the drive out can use it. The page says which of the two applies here
-- **With an encrypted drive and a PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination
+- **With an encrypted drive and the additional PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination. If only the TPM unlocks the drive, nothing at all is asked any more, and whoever switches the PC on is in. The warning says so
 - **Only after switching on.** Locking, signing out, changing the user and waking up ask as always. Confirming administrator rights, seeing saved passwords and signing in from another PC still ask too
 - **Choices:** lock at once after signing in, so that programs start but nobody sees anything (good for a small server). Holding Shift while starting skips it once. After a failed start and in safe mode it is off
 - **Companies** can forbid it. When the password changes it goes on working, when the account is deleted it is gone
@@ -5947,7 +5947,11 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 - **Everything except the small start part is encrypted,** also swapped memory and hibernation (I2). AES-XTS with 256 bits per key, done by the processor. What that costs is measured and published
 - **We write the code, but do not invent a format.** Proposal: LUKS2, which is described openly. Then a Linux stick can rescue the data if NyuOS is broken. The password is made slow to guess with Argon2id
-- **Unlocking, one or more at a time:** PIN with the TPM chip (recommended for laptops), password, security key, or the TPM alone. The TPM alone is convenient but weaker, as the PC then unlocks itself up to the sign-in. The setup says so in plain words
+- **Only one sign-in, as with Windows 11 (Mini, 2 January 2027, replaces the PIN at start as the usual way):** the TPM chip gives the key by itself to an unchanged, signed start. The PC goes straight to the normal sign-in, nothing else is asked
+  - **Without a TPM** one password at the very start opens the drive and signs in as well, so it is asked once here too
+  - **More protection, off at first:** an additional PIN at start, or a security key. The settings say what it is for: it also helps against somebody who takes the whole PC and has the equipment to read the chip's answer or the memory
+  - **What the usual way protects, in plain words:** a drive that was taken out, and starting from a foreign stick. On the started PC it is the sign-in that protects. So it must hold: wrong PINs are counted by the chip, and ports that reach into memory stay shut before the sign-in (IOMMU)
+  - **If the chip gives nothing,** because something about the PC changed, NyuOS asks for the recovery key and says why
 - **Recovery key:** shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
 - **Put the recovery key somewhere quickly (Mini, 2 January 2027: „zum Beispiel auf dem Handy ablegen“).** "Where do you want to keep it?", several are possible:
   - **Phone:** scan a code on the screen with the camera. It holds only the key and the name of the PC as text, no address, so nothing goes through a network and no app is needed. Best kept in the password app of the phone. NyuOS advises against a photo, because photos often end up in a cloud. Once phone pairing exists, one tap is enough, encrypted from device to device
@@ -5975,7 +5979,7 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 | VL3 | Read BitLocker drives with password and recovery key | VL2, reading NTFS (8.2c) |
 | VL4 | Encrypted drive of our own, unlock with password and recovery key | VL2, Btrfs (8.2b) |
 | VL5 | Encrypt the drive NyuOS starts from, during setup and later | VL4, 8.3 |
-| VL6 | TPM with PIN, security key | VL5, TPM |
+| VL6 | The TPM unlocks by itself up to the sign-in (the usual way). After that the additional PIN and the security key | VL5, TPM (E4), signed and measured start |
 | VL7 | Write to BitLocker drives | VL3, writing NTFS |
 
 VL3 is done when drives made on a real Windows 11 open with both ways, every file has the same checksum, and a wrong key is refused. VL5 is done when the drive in another PC shows nothing readable, and a power failure while encrypting loses nothing. Before the first public version somebody from outside should look at it.
