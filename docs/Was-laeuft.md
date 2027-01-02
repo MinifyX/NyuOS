@@ -7,7 +7,7 @@ Stand: 2. Januar 2027. Alles hier gilt für NyuOS in einer virtuellen Maschine.
 **Windows-Programme**
 
 - Unveränderte Programme mit 64 und 32 Bit, zum Beispiel Notepad++, 7-Zip mit seinem Dateimanager und PuTTY. In der Konsole laufen auch Git, die Git Bash und Node.js. Die Git Bash geht auch in ihrem eigenen Fenster auf. Dort zeigt `git log` noch nichts an, mit `git --no-pager log` geht es. In der Konsole geht beides.
-- Visual Studio Code öffnet Dateien, schreibt, speichert und sucht. Das eingebaute Terminal läuft mit der Eingabeaufforderung, PowerShell fehlt noch.
+- Visual Studio Code öffnet Dateien, schreibt, speichert und sucht. Das eingebaute Terminal läuft mit der Eingabeaufforderung, PowerShell fehlt noch. Es braucht viel Arbeitsspeicher: Mit 4 GB wird es knapp, auf einem großen Bildschirm stürzt es damit ab. Mit 8 GB läuft es.
 - VLC spielt Filme mit H.264 und VP9 und Musik als MP3, auch im Vollbild. In der virtuellen Maschine hat der Ton manchmal kurze Lücken.
 - Discord kommt bis zu seinem Startfenster. Angemeldet hat sich dort noch niemand, Chats und Anrufe sind also nicht geprüft.
 - Programme, die mit AVX und AVX2 rechnen. AVX-512 fehlt noch.

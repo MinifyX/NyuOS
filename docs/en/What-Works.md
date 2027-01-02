@@ -7,7 +7,7 @@ As of January 2, 2027. Everything here applies to NyuOS in a virtual machine.
 **Windows programs**
 
 - Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY. Git, Git Bash and Node.js run in the console too. Git Bash also opens in its own window. `git log` shows nothing there yet, `git --no-pager log` works. In the console both do.
-- Visual Studio Code opens files, edits, saves and searches. Its built-in terminal runs with the command prompt, PowerShell is still missing.
+- Visual Studio Code opens files, edits, saves and searches. Its built-in terminal runs with the command prompt, PowerShell is still missing. It needs a lot of memory: 4 GB is tight, and on a large screen it crashes with that. With 8 GB it runs.
 - VLC plays films in H.264 and VP9 and music as MP3, also full screen. In the virtual machine the sound sometimes has short gaps.
 - Discord gets as far as its starting window. Nobody has signed in there yet, so chats and calls are untested.
 - Programs that use AVX and AVX2. AVX-512 is still missing.
