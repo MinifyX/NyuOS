@@ -3,7 +3,7 @@
 //! Dauert es lange oder klappt es nicht, sagt es ein Hinweis darüber.
 //!
 //! Gerechnet wird nur zwischen zwei Bildern. Ein Bild entsteht in Teilen, und das Symbol stünde sonst in jedem woanders.
-use super::{paint::{plate, TITLE_SIZE}, *};
+use super::{paint::{plate, TITLE_SIZE}, pins::Item, *};
 use alloc::{format, vec};
 use grafik::{motion::{hop, Curve, HOP, HOP_LONG, WHOLE}, pane::Inks, Canvas, BOLD, NORMAL};
 use nt::option::*;
@@ -334,9 +334,11 @@ impl Desktop {
                 continue;
             }
             // Zusammen sind es wenige, und meistens stehen sie nebeneinander.
-            let (_, items, new) = self.cells_on(at);
-            let windows = items.into_iter().filter(|(id, _)| all.iter().any(|one| one.window.is_some_and(|window| window.0 == *id))).map(|one| one.1);
-            areas.extend(windows.chain(new).map(|area| area.join(&self.inward(&area, HOP))).map(|area| area.grown(4).meet(&self.area_on(at))));
+            let hops = |item: &Item| match item {
+                Item::Window(id) => all.iter().any(|one| one.window.is_some_and(|window| window.0 == *id)),
+                Item::Pinned(path) | Item::Passing(path) => all.iter().any(|one| one.path.eq_ignore_ascii_case(path)),
+            };
+            areas.extend(self.cells_on(at).1.into_iter().filter(|one| hops(&one.0)).map(|one| one.1).map(|area| area.join(&self.inward(&area, HOP))).map(|area| area.grown(4).meet(&self.area_on(at))));
         }
         areas
     }
@@ -366,8 +368,8 @@ impl Desktop {
             return None;
         }
         let (middle, away) = if self.has_dock() { self.dock_middle(here, &launch.path)? } else {
-            let at = all.iter().filter(|one| one.window.is_none()).position(|one| core::ptr::eq(one, launch))?;
-            let area = *self.cells_on(here).2.get(at)?;
+            // The newest of them stands last.
+            let area = self.cells_on(here).1.into_iter().rfind(|(item, _)| matches!(item, Item::Pinned(path) | Item::Passing(path) if path.eq_ignore_ascii_case(&launch.path)))?.1;
             (self.along(((area.left + area.right) / 2, (area.top + area.bottom) / 2)), bar::LABEL_GAP)
         };
         let font = if text.is_empty() { &NORMAL } else { &BOLD };
@@ -436,7 +438,9 @@ pub fn test() {
             assert!(d.launches.all[0].pose.up == 0 && d.launches.all[0].pose.wide == 256 && d.launches.hint.is_none(), "{style:#x}");
             assert!(d.slots().1.len() == count, "Ohne Fenster lässt sich nichts anklicken");
             if !dock {
-                let (button, items, new) = d.cells_on(0);
+                let (button, items) = d.cells_on(0);
+                let (new, items): (Vec<_>, Vec<_>) = items.into_iter().partition(|one| matches!(one.0, Item::Passing(_)));
+                let new: Vec<Rect> = new.into_iter().map(|one| one.1).collect();
                 assert!(new.len() == 1 && new[0].meet(&d.bar()) == new[0] && new[0].meet(&button).is_empty() && items.iter().all(|one| one.1.meet(&new[0]).is_empty()), "{style:#x}: {new:?}");
             }
             d.paint();

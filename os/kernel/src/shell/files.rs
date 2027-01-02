@@ -64,7 +64,17 @@ type Links = BTreeMap<String, (String, String)>;
 /// Worauf die Verknüpfungen in diesen Startmenüs zeigen, nach dem Ende des Pfads. Was mit dem Anmelden startet, zählt nicht.
 fn links(menus: &[String], who: &Token) -> Links {
     let all = crate::accounts::environment(who, true);
-    let (mut found, mut folders, mut at) = (BTreeMap::new(), menus.to_vec(), 0);
+    let mut found = BTreeMap::new();
+    each_link(menus, who, |name, link, _| {
+        let target = expand(&String::from_utf16_lossy(&link.target), &all);
+        found.entry(tail(&target)).or_insert_with(|| (name.into(), target));
+        found.len() < MOST
+    });
+    found
+}
+/// Calls `work` with every shortcut in these Start menus: its name, what it says and its data. Until that returns `false`.
+fn each_link(menus: &[String], who: &Token, mut work: impl FnMut(&str, link::Link, Vec<u8>) -> bool) {
+    let (mut folders, mut at) = (menus.to_vec(), 0);
     while let Some(folder) = folders.get(at).filter(|_| at < MOST).cloned() {
         at += 1;
         for one in list(&folder, ".lnk", who) {
@@ -73,16 +83,44 @@ fn links(menus: &[String], who: &Token) -> Links {
                 if !one.name.eq_ignore_ascii_case("Startup") {
                     folders.push(path);
                 }
-            } else if found.len() < MOST && one.size as usize <= link::MOST {
+            } else if one.size as usize <= link::MOST {
                 let data = open(&path, who).and_then(|file| file.load().ok()).unwrap_or_default();
                 if let Some(link) = link::read(&data, &path.encode_utf16().collect::<Vec<_>>()) {
-                    let target = expand(&String::from_utf16_lossy(&link.target), &all);
-                    found.entry(tail(&target)).or_insert_with(|| (one.name[..one.name.len() - 4].into(), target));
+                    if !work(&one.name[..one.name.len() - 4], link, data) {
+                        return;
+                    }
                 }
             }
         }
     }
-    found
+}
+/// Where a file really is, for example in `C:\Programme` instead of `C:\Program Files`. What is not there stays as it is.
+fn real(path: String, who: &Token) -> String {
+    open(&path, who).and_then(|file| String::from_utf16(&file.path()).ok()).map_or(path, |path| fat::with_drive(&path))
+}
+/// The shortcut of a program in these Start menus: its name and its data. One without arguments comes first.
+pub fn shortcut_to(program: &str, menus: &[String], who: &Token) -> Option<(String, Vec<u8>)> {
+    let (all, mut best) = (crate::accounts::environment(who, true), None);
+    each_link(menus, who, |name, link, data| {
+        let target = expand(&String::from_utf16_lossy(&link.target), &all);
+        let plain = link.arguments.is_empty();
+        if tail(&target) == tail(program) && (plain || best.is_none()) && real(target, who).eq_ignore_ascii_case(program) {
+            best = Some((String::from(name), data));
+            return !plain;
+        }
+        true
+    });
+    best
+}
+/// What lies directly in this folder: the path of each shortcut, where it leads and what it says
+pub fn shortcuts(folder: &str, who: &Token) -> Vec<(String, String, link::Link)> {
+    let all = crate::accounts::environment(who, true);
+    list(folder, ".lnk", who).into_iter().filter(|one| !one.folder && one.size as usize <= link::MOST).filter_map(|one| {
+        let path = format!("{folder}\\{}", one.name);
+        let link = link::read(&open(&path, who)?.load().ok()?, &path.encode_utf16().collect::<Vec<_>>())?;
+        let target = real(expand(&String::from_utf16_lossy(&link.target), &all), who);
+        Some((path, target, link))
+    }).collect()
 }
 const KEY: &str = r"C:\Windows\Registry\System\CurrentControlSet\Services";
 /// Was die Dienste starten, in Kleinbuchstaben

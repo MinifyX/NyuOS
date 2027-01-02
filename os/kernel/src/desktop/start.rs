@@ -404,7 +404,7 @@ pub struct Start {
     busy: bool,
     pub memory: Memory,
     /// Für wen es geladen ist
-    owner: Option<u32>,
+    pub(super) owner: Option<u32>,
     changed: bool,
     pub query: Box<Typed>,
     view: View,

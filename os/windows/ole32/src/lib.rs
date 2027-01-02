@@ -16,6 +16,7 @@ mod object;
 mod options;
 mod parcels;
 mod passing;
+mod pinned;
 mod remote;
 mod runtime;
 mod storage;

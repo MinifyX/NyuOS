@@ -51,6 +51,7 @@ pub mod lock;
 pub mod paint;
 pub mod passage;
 pub mod pill;
+pub mod pins;
 pub mod popup;
 mod ring;
 pub mod run;
@@ -412,6 +413,8 @@ enum Drag {
     Resize(u32, u8, (i32, i32), Rect),
     /// Markiert in der Konsole.
     Mark,
+    /// A pinned program in the taskbar, see `pins`
+    Pin,
     /// Nichts mehr, aber auch das Loslassen geht kein Programm etwas an.
     Ignore,
 }
@@ -1883,8 +1886,7 @@ impl Desktop {
             Hit::Care(spot) => self.press_care(spot),
             Hit::Plan(field) => self.press_plan(field),
             Hit::Menu(Some(at)) => self.choose(at),
-            Hit::Dock(i) => self.press_dock(i),
-            Hit::Taskbar(id) => self.press_slot(id),
+            Hit::Dock(_) | Hit::Taskbar(_) => self.press_program(hit),
             Hit::Window(id, part) => {
                 self.click_window(id, part);
                 let Some(window) = self.find(id) else { return };
@@ -1962,6 +1964,11 @@ impl Desktop {
             self.end_drag();
             return;
         }
+        if matches!(self.drag, Some(Drag::Pin)) {
+            self.release_pin();
+            self.end_drag();
+            return;
+        }
         let done = self.end_drag();
         if let Some(Drag::Strip(strip, ..)) = done {
             return self.release_strip(strip);
@@ -2025,6 +2032,7 @@ impl Desktop {
             }
             Some(Drag::Strip(strip, from, moves)) => self.drag_strip(strip, from, moves),
             Some(Drag::Mark) => self.drag_console(),
+            Some(Drag::Pin) => self.drag_pin(),
             _ => {}
         }
     }

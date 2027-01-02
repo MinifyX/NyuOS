@@ -657,6 +657,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&winrt::parcels(), include_str!("winrt/parcels.txt"));
             say!("Pakete suchen: OK");
         }
+        "angeheftet" => {
+            same(&winrt::pinned(), include_str!("winrt/pinned.txt"));
+            say!("Anheften: OK");
+        }
         "signaturen" => {
             signaturen::tests::run();
             say!("Signaturen: OK");

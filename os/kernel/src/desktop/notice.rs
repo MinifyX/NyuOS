@@ -56,7 +56,7 @@ impl PartialEq for Notice {
 impl Notice {
     /// Steht es in der Liste, und ist es keine Frage?
     pub fn is_noted(&self) -> bool {
-        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Inform | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus | Purpose::Care(_))
+        self.entry != 0 && matches!(self.kind, Purpose::Tell | Purpose::Inform | Purpose::Program | Purpose::Space(_) | Purpose::Cleaned | Purpose::Keyboard(_) | Purpose::Rings(_) | Purpose::Focus | Purpose::Care(_) | Purpose::Unpinned)
     }
     /// Ein Timer oder Wecker. Das bleibt groß da, bis jemand darauf antwortet.
     pub fn rings(&self) -> bool {
@@ -72,10 +72,14 @@ impl Notice {
     }
     /// Gilt nur im Augenblick. Es steht nicht in der Liste und wird nicht erst klein.
     pub fn is_brief(&self) -> bool {
-        matches!(self.kind, Purpose::Care(_))
+        matches!(self.kind, Purpose::Care(_) | Purpose::Unpinned)
+    }
+    /// A program is no longer pinned to the taskbar. That can be undone.
+    pub fn unpins(&self) -> bool {
+        self.kind == Purpose::Unpinned
     }
     pub fn mark(&self) -> Option<&'static [grafik::sign::Stroke]> {
-        let Purpose::Care(mark) = self.kind else { return None };
+        let Purpose::Care(mark) = self.kind else { return self.unpins().then_some(grafik::sign::NAIL_OFF) };
         Some(match mark {
             Mark::Hand => grafik::care::HEART,
             Mark::Clock => grafik::clocks::TIMER,
@@ -111,6 +115,7 @@ impl Notice {
             Purpose::Keyboard(_) => Some([(Part::Yes, DETECT), (Part::No, FITS)]),
             Purpose::Rings(Ring::Timer(_)) => Some([(Part::Yes, "Fertig"), (Part::No, "+1 Min.")]),
             Purpose::Rings(Ring::Alarm(_)) => Some([(Part::Yes, "Aus"), (Part::No, "Schlummern")]),
+            Purpose::Unpinned => Some([(Part::Yes, "Rückgängig"), (Part::No, FITS)]),
             _ => None,
         }
     }
@@ -173,6 +178,8 @@ enum Purpose {
     Focus,
     /// Vom Wohlbefinden, mit diesem Zeichen
     Care(Mark),
+    /// A program was unpinned from the taskbar.
+    Unpinned,
 }
 /// Zeichen einer Meldung vom Wohlbefinden
 #[derive(Clone, Copy, PartialEq)]
@@ -294,6 +301,15 @@ impl Desktop {
             self.fetch_icon(&path);
         }
         let notice = Notice { entry: NOWHERE, path, ..Notice::system(title, text, String::new(), Purpose::Care(mark)) };
+        if self.takes_pill(&notice) {
+            self.show_pill(notice, None);
+        }
+    }
+    /// A program is no longer pinned to the taskbar. Like the above this needs the pill.
+    pub fn tell_unpinned(&mut self, name: String, open: bool) {
+        self.drop_pills(|notice| notice.is_brief(), news::Event::Late, false);
+        let (title, text) = if open { ("Gelöst", "Bleibt, solange es offen ist".into()) } else { ("Von der Leiste gelöst", name) };
+        let notice = Notice { entry: NOWHERE, ..Notice::system(title.into(), text, String::new(), Purpose::Unpinned) };
         if self.takes_pill(&notice) {
             self.show_pill(notice, None);
         }

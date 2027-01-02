@@ -4,7 +4,7 @@
 //! Es gibt sie auf jedem Bildschirm, mit denselben Programmen. Startmenü und Kalender öffnen sich dort, wo man gerade ist (`here`).
 //! Sie schwebt mit etwas Abstand vor ihrem Rand. Klicken lässt sie sich trotzdem bis ganz außen, dorthin trifft man ohne Zielen.
 //! `home` ist ihr fester Platz, `bar` der im Augenblick: Blendet sie sich von selbst aus, liegt sie draußen.
-use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, *};
+use super::{control, news::COUNT, paint::{icon_into, plate, TITLE_SIZE}, pins::Item, *};
 use alloc::format;
 use grafik::{mix, pane::Inks, rainbow, sign, Canvas, Color, Path, BOLD, NORMAL};
 use nt::{option::*, window::{ICON_SIDE, PLAIN}};
@@ -294,22 +294,22 @@ impl Desktop {
         if self.has_dock() {
             return self.dock_slots(at);
         }
-        let (button, items, _) = self.cells_on(at);
-        (button, items)
+        let (button, items) = self.cells_on(at);
+        (button, items.into_iter().filter_map(|(item, area)| if let Item::Window(id) = item { Some((id, area)) } else { None }).collect())
     }
     /// Die Lupe gleich hinter dem Startknopf, wenn es kein Dock gibt
     pub fn lens_on(&self, at: usize) -> Rect {
         let (button, own) = (self.slots_on(at).0, self.dock.look.cell());
         if self.dock.look.is_upright() { button.moved(0, own) } else { button.moved(own, 0) }
     }
-    /// Dazu am Ende die Programme, die gerade erst starten, siehe `launching`
-    pub fn cells_on(&self, at: usize) -> (Rect, Vec<(u32, Rect)>, Vec<Rect>) {
-        let (bar, look, listed) = (self.bar_on(at), self.dock.look, self.listed());
+    /// Dazu, was angeheftet ist, und am Ende die Programme, die gerade erst starten, siehe `bar_items`
+    pub fn cells_on(&self, at: usize) -> (Rect, Vec<(Item, Rect)>) {
+        let (bar, look, items) = (self.bar_on(at), self.dock.look, self.bar_items());
         let (begin, end) = self.ends(&bar);
         // Hinter dem Startknopf steht die Lupe.
         let (first, last) = (begin + look.first() + look.cell() + 6, self.ends(&self.tray_on(at)).0);
         // In 1/256 Symbolen, denn neue schieben sich erst hinein.
-        let count = listed.len() as i32 * 256 + self.launching().map(|one| one.1).sum::<i32>();
+        let count = items.iter().map(|item| item.1).sum::<i32>();
         let (own, inset) = (look.cell(), look.inset());
         let length = ((last - first) * 256 / count.max(256)).min(own);
         let all = count * length / 256;
@@ -327,17 +327,16 @@ impl Desktop {
             false => Rect::sized(at + 2, bar.top + inset, length - 4, bar.height() - 2 * inset),
             true => Rect::sized(bar.left + 6, at + 2, bar.width() - 12, length - 4),
         };
-        let items = listed.iter().enumerate().map(|(i, &id)| (id, cell(left + i as i32 * length, length)));
         if length <= 8 {
-            return (cell(button, own), Vec::new(), Vec::new());
+            return (cell(button, own), Vec::new());
         }
-        let mut next = (left + listed.len() as i32 * length) * 256;
-        let new = self.launching().map(|(_, wide)| {
+        let mut next = left * 256;
+        let items = items.into_iter().map(|(item, wide)| {
             let from = next;
             next += wide * length;
-            cell(from / 256, (next / 256 - from / 256).max(4))
+            (item, cell(from / 256, (next / 256 - from / 256).max(4)))
         }).collect();
-        (cell(button, own), items.collect(), new)
+        (cell(button, own), items)
     }
     /// Was sich an dieser Stelle in der Leiste anklicken lässt
     pub fn hit_bar(&self, x: i32, y: i32) -> Option<Hit> {
@@ -353,12 +352,13 @@ impl Desktop {
             let (from, to) = self.ends(area);
             (from..to).contains(&at)
         };
-        let (button, items) = self.slots_on(screen);
+        let (button, items) = self.cells_on(screen);
         let corner = self.dock.look.0 & BAR_ORDER != BAR_MIDDLE && at < self.ends(&self.bar_on(screen)).0 + self.dock.look.first();
-        Some(match items.iter().find(|(_, area)| within(area)) {
+        Some(match items.iter().enumerate().find(|(_, (item, area))| !matches!(item, Item::Passing(_)) && within(area)) {
             _ if corner || within(&button) => Hit::Start,
             _ if within(&self.lens_on(screen)) => Hit::Search,
-            Some(item) => Hit::Taskbar(item.0),
+            Some((_, (Item::Window(id), _))) => Hit::Taskbar(*id),
+            Some((i, _)) => Hit::Dock(i as u8),
             None if at >= self.ends(&self.clock_on(screen)).0 => Hit::Clock,
             None if at >= self.ends(&self.signs_on(screen)).0 => Hit::Status,
             None if at >= self.ends(&self.agents_on(screen)).0 => Hit::Agents,
@@ -655,22 +655,24 @@ impl Desktop {
     pub fn animate_bar(&mut self) -> Option<u64> {
         if self.lock.is_some() || self.ask.is_some() {
             self.settle_launches();
+            self.settle_pins();
             self.end_flights();
             return None;
         }
+        let pins = self.animate_pins();
         let launches = self.animate_launches();
         let dock = if self.has_dock() { self.animate_dock() } else { self.animate_flights() };
-        if !self.has_dock() && self.dock.look.icon() != ICON_SIDE {
+        if !self.has_dock() && (self.dock.look.icon() != ICON_SIDE || self.has_pins()) {
             self.fetch_icons();
         }
         let net = self.animate_net();
-        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(launches).chain(dock).chain(net).min()
+        (0..self.count_screens()).filter_map(|at| self.slide_bar(at)).chain(pins).chain(launches).chain(dock).chain(net).min()
     }
     fn slide_bar(&mut self, at: usize) -> Option<u64> {
         let (look, now) = (self.dock.look, time::now());
         let hides = look.has(BAR_HIDES);
         let full = self.is_full(at);
-        let needed = at == self.dock.here && (self.start.open && !self.start.is_spot() || self.popup_at_bar()) || !full && (!hides || self.is_at_bar(at));
+        let needed = at == self.dock.here && (self.start.open && !self.start.is_spot() || self.popup_at_bar()) || !full && (!hides || self.is_at_bar(at) || self.moves_pin());
         if needed {
             self.dock.slides[at].used = now;
         }
@@ -714,7 +716,7 @@ impl Desktop {
 
     /// Ist der Zeiger gerade hier in der Leiste dieses Bildschirms?
     pub fn is_over(&self, hit: Hit, at: usize) -> bool {
-        self.under == hit && self.screen_at(self.pointer) == Some(at)
+        self.under == hit && self.screen_at(self.pointer) == Some(at) && !self.moves_pin()
     }
     pub fn taskbar_into(&self, canvas: &mut Canvas, cache: &mut TextCache, at: usize) {
         if self.bar_zone(at).is_empty() {
@@ -728,7 +730,7 @@ impl Desktop {
         }
         let (bar, look, inks) = (self.bar_on(at), self.dock.look, self.inks(at, 0));
         self.bar_face_into(canvas, at, 0, bar, 48);
-        let (button, items, new) = self.cells_on(at);
+        let (button, items) = self.cells_on(at);
         self.button_into(canvas, &button, at);
         let lens = self.lens_on(at);
         if self.start.is_spot() && self.dock.here == at || self.is_over(Hit::Search, at) {
@@ -736,11 +738,37 @@ impl Desktop {
         }
         let side = look.icon() - 2;
         grafik::sign::sign(canvas, grafik::sign::LENS, (lens.left + lens.right - side) / 2, (lens.top + lens.bottom - side) / 2, side, inks.ink);
-        for (id, area) in items {
-            let Some(window) = self.find(id) else { continue };
+        // What is being dragged lies above everything else.
+        let (shifts, parts) = (self.shifts(), self.bar_items());
+        let mut shown: Vec<(usize, Item, Rect, bool)> = items.into_iter().enumerate().map(|(i, (item, area))| {
+            let (shift, held) = match &item {
+                Item::Window(id) => {
+                    let path = self.find(*id).map(dock::path_of).unwrap_or_default();
+                    (shifts.of_window(*id, &path), shifts.is_held(&path))
+                }
+                Item::Pinned(path) | Item::Passing(path) => (shifts.of_program(path), shifts.is_held(path)),
+            };
+            let by = (shift + 128).div_euclid(256);
+            (i, item, if look.is_upright() { area.moved(0, by) } else { area.moved(by, 0) }, held)
+        }).collect();
+        shown.sort_by_key(|one| one.3);
+        for (i, item, area, held) in shown {
+            let (id, window) = match item {
+                Item::Window(id) => match self.find(id) {
+                    Some(window) => (id, window),
+                    None => continue,
+                },
+                Item::Pinned(path) | Item::Passing(path) => {
+                    if held || self.is_over(Hit::Dock(i as u8), at) {
+                        plate(canvas, &area, 10, inks.hover);
+                    }
+                    self.waiting_into(canvas, cache, (&path, parts.get(i).map_or(256, |one| one.1)), &area, &inks);
+                    continue;
+                }
+            };
             // Ein Dialog gehört zu seinem Fenster.
             let active = self.active == id || self.find(self.active).is_some_and(|w| w.parent == id);
-            if active || self.is_over(Hit::Taskbar(id), at) {
+            if active || held || self.is_over(Hit::Taskbar(id), at) {
                 plate(canvas, &area, 10, if active { inks.plate } else { inks.hover });
             }
             // Der Strich steht am Rand des Bildschirms, das Symbol rückt etwas davon weg.
@@ -767,31 +795,6 @@ impl Desktop {
                 false if window.alert => canvas.rounded(&mark, 2, ALERT),
                 false => plate(canvas, &mark, 2, inks.dot),
             }
-        }
-        for ((path, wide), area) in self.launching().zip(new) {
-            let ([up, aside], line) = self.launch_pose(path);
-            let side = look.icon();
-            let (mut x, mut y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
-            // Dieselbe Stelle wie bei einem Fenster, nur in 1/256 Punkten
-            let lift = (area.height() - side) * 128 - (area.height() - side - 5) * 5 / 9 * 256;
-            let up = up * bar_hop(256) / 256;
-            match look.side() {
-                BAR_BOTTOM => (x, y) = (x + aside, y - lift - up),
-                BAR_TOP => (x, y) = (x + aside, y + lift + up),
-                BAR_LEFT => (x, y) = (x + up, y + aside),
-                _ => (x, y) = (x - up, y + aside),
-            }
-            let half = side * wide / 2;
-            self.app_into(canvas, cache, path, None, [x - half, y - half, x + half, y + half]);
-            let Some(line) = line.filter(|_| wide == 256) else { continue };
-            let (x, y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
-            let mark = |from: i32, to: i32| self.real_spot(match look.side() {
-                BAR_BOTTOM => [x + from, (area.bottom - 5) * 256, x + to, (area.bottom - 2) * 256],
-                BAR_TOP => [x + from, (area.top + 2) * 256, x + to, (area.top + 5) * 256],
-                BAR_LEFT => [(area.left + 3) * 256, y + from, (area.left + 6) * 256, y + to],
-                _ => [(area.right - 6) * 256, y + from, (area.right - 3) * 256, y + to],
-            });
-            self.launch_line_into(canvas, mark, line, &inks);
         }
         let (clock, lines) = (self.clock_on(at), self.clock_lines(&inks));
         if self.is_over(Hit::Clock, at) || self.has_calendar() && self.dock.here == at {
@@ -826,6 +829,33 @@ impl Desktop {
         }
         self.clock_into(canvas, cache, &clock, (clock.right - 18, top), lines);
         self.label_into(canvas, cache, at);
+    }
+    /// The icon of a program without a window: pinned, or it is just starting. Then it hops. `wide`: how far it has grown, up to 256
+    fn waiting_into(&self, canvas: &mut Canvas, cache: &mut TextCache, (path, wide): (&str, i32), area: &Rect, inks: &Inks) {
+        let look = self.dock.look;
+        let ([up, aside], line) = self.launch_pose(path);
+        let side = look.icon();
+        let (mut x, mut y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
+        // Dieselbe Stelle wie bei einem Fenster, nur in 1/256 Punkten
+        let lift = (area.height() - side) * 128 - (area.height() - side - 5) * 5 / 9 * 256;
+        let up = up * bar_hop(256) / 256;
+        match look.side() {
+            BAR_BOTTOM => (x, y) = (x + aside, y - lift - up),
+            BAR_TOP => (x, y) = (x + aside, y + lift + up),
+            BAR_LEFT => (x, y) = (x + up, y + aside),
+            _ => (x, y) = (x - up, y + aside),
+        }
+        let half = side * wide / 2;
+        self.app_into(canvas, cache, path, None, [x - half, y - half, x + half, y + half]);
+        let Some(line) = line.filter(|_| wide == 256) else { return };
+        let (x, y) = ((area.left + area.right) * 128, (area.top + area.bottom) * 128);
+        let mark = |from: i32, to: i32| self.real_spot(match look.side() {
+            BAR_BOTTOM => [x + from, (area.bottom - 5) * 256, x + to, (area.bottom - 2) * 256],
+            BAR_TOP => [x + from, (area.top + 2) * 256, x + to, (area.top + 5) * 256],
+            BAR_LEFT => [(area.left + 3) * 256, y + from, (area.left + 6) * 256, y + to],
+            _ => [(area.right - 6) * 256, y + from, (area.right - 3) * 256, y + to],
+        });
+        self.launch_line_into(canvas, mark, line, inks);
     }
     /// Bunter Strich unter dem Fenster, das vorn ist, `line` in echten Punkten
     pub fn mark_into(&self, canvas: &mut Canvas, line: Rect) {
@@ -873,9 +903,16 @@ impl Desktop {
             let middle = self.along(((lens.left + lens.right) / 2, (lens.top + lens.bottom) / 2));
             return Some((self.beside_on(screen, middle, (NORMAL.width("Suchen", TITLE_SIZE) + 24, LABEL), LABEL_GAP), "Suchen".into()));
         }
-        let Hit::Taskbar(id) = self.under else { return None };
-        let (_, item) = self.slots_on(screen).1.into_iter().find(|item| item.0 == id)?;
-        let title = self.find(id).filter(|w| !w.title.is_empty())?.title.clone();
+        let (at, title) = match self.under {
+            _ if self.moves_pin() => return None,
+            Hit::Taskbar(id) => {
+                let at = self.bar_items().iter().position(|item| item.0 == Item::Window(id))?;
+                (at, self.find(id).filter(|w| !w.title.is_empty())?.title.clone())
+            }
+            Hit::Dock(i) if self.popup.is_none() => (i.into(), self.start.name_of(&self.slot_program(self.under)?.0)),
+            _ => return None,
+        };
+        let (_, item) = self.cells_on(screen).1.into_iter().nth(at)?;
         let width = NORMAL.width(&title, TITLE_SIZE).min(LABEL_MOST - 24);
         let middle = self.along(((item.left + item.right) / 2, (item.top + item.bottom) / 2));
         Some((self.beside_on(screen, middle, (width + 24, LABEL), LABEL_GAP), title))

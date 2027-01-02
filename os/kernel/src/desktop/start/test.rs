@@ -351,9 +351,9 @@ pub fn run(only: Option<usize>) {
         on_popup(d, Spot::Row(0));
         let path = entry("Gamma", Group::Office).path;
         assert!(d.start.open && d.popup.is_none() && d.start.memory.is_pinned(&path) && d.program_at(d.cell_of(What::Program(3))) == Some((path.clone(), true, Group::Office)));
+        // Once more below: in between is the taskbar.
         on(d, What::Program(3), 2);
-        press(d, 0x28, None);
-        press(d, 0x28, None);
+        (0..3).for_each(|_| press(d, 0x28, None));
         press(d, 0x0d, None);
         (0..3).for_each(|_| press(d, 0x28, None));
         paint(d, "Untermenü");
@@ -435,7 +435,7 @@ pub fn run(only: Option<usize>) {
         d.toggle_start();
         type_in(d, "delta");
         press(d, 0x5d, None);
-        (0..2).for_each(|_| press(d, 0x28, None));
+        (0..3).for_each(|_| press(d, 0x28, None));
         press(d, 0x0d, None);
         assert!(!d.start.open && d.popup.is_none() && next_remove().is_none());
         // Nur was aus einem Paket kommt, lässt sich hier entfernen.
@@ -444,7 +444,7 @@ pub fn run(only: Option<usize>) {
         type_in(d, "epsilon");
         press(d, 0x5d, None);
         paint(d, "Paket");
-        (0..3).for_each(|_| press(d, 0x28, None));
+        (0..4).for_each(|_| press(d, 0x28, None));
         press(d, 0x0d, None);
         assert!(!d.start.open && next_remove().as_deref() == Some("Ein.Paket_1.0.0.0_x64__abc"));
 

@@ -125,6 +125,10 @@ pub const SUM: &[Stroke] = &[Stroke::Line(&[(52, 32), (148, 32), (148, 168), (52
 pub const LENS: &[Stroke] = &[Stroke::Arc((88, 88), 48, 0, 360), Stroke::Line(&[(124, 124), (164, 164)])];
 /// Küchenuhr: Ring mit Knopf und Zeiger
 pub const TIMER: &[Stroke] = &[Stroke::Arc((100, 112), 58, 0, 360), Stroke::Line(&[(82, 30), (118, 30)]), Stroke::Line(&[(100, 30), (100, 54)]), Stroke::Line(&[(100, 112), (100, 78)]), Stroke::Line(&[(100, 112), (124, 124)])];
+/// Drawing pin, and the same crossed out
+pub const NAIL: &[Stroke] = &[Stroke::Line(&[(72, 33), (128, 33)]), Stroke::Line(&[(81, 33), (81, 80), (56, 111), (144, 111), (119, 80), (119, 33)]), Stroke::Line(&[(100, 111), (100, 167)])];
+pub const NAIL_OFF: &[Stroke] = &[Stroke::Line(&[(72, 33), (128, 33)]), Stroke::Line(&[(119, 33), (119, 80), (144, 111), (94, 111)]), Stroke::Line(&[(81, 61), (81, 80), (56, 111), (72, 111)]),
+    Stroke::Line(&[(100, 111), (100, 167)]), Stroke::Line(&[(33, 33), (167, 167)])];
 /// Dreieck: los
 pub const PLAY: &[Stroke] = &[Stroke::Line(&[(70, 48), (150, 100), (70, 152), (70, 48)])];
 pub const DIRECTORY: &[Stroke] = &[Stroke::Line(&[(30, 60), (43, 47), (75, 47), (90, 65), (157, 65), (170, 78), (170, 142), (157, 155), (43, 155), (30, 142), (30, 60)])];
