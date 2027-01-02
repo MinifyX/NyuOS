@@ -1951,7 +1951,7 @@ Eine mitgelieferte App für alles, was RSS oder Atom anbietet. Name vorläufig: 
   - Gestiegen und gefallen zeigen auch Pfeil und Vorzeichen, nicht nur die Farbe
   - Währungen kommen von der EZB wie im Rechner. Für Aktien ist die Quelle noch offen: Viele freie Anbieter verlangen einen eigenen Zugangsschlüssel und erlauben die Anzeige nur für einen selbst. Vor dem Bauen die Bedingungen nachlesen
 - **In der Suche:** „Licht Büro aus“ als Vorschlag. Kommt mit der Befehlspalette
-- **Der PC in Home Assistant:** auf Wunsch meldet NyuOS an, aus, gesperrt, Akku und was gerade läuft. Ab Werk aus, jede Angabe einzeln. Sperren oder Herunterfahren von dort ist ein eigener Schalter
+- **Der PC in Home Assistant:** siehe „The PC in Home Assistant“
 - **Benachrichtigungen** aus Home Assistant kommen als normale Mitteilung, auch mit Bild und Knöpfen
 - **Technik:** WebSocket-Schnittstelle von Home Assistant, verschlüsselt, wenn die Adresse es anbietet. Ohne Verschlüsselung nur im eigenen Netz und mit Hinweis. Vor dem Bauen die Schnittstelle in der Doku nachlesen
 - **Eine Verbindung für alles:** dieselbe wie für Mello (M1) und „Musik“ (J2), man meldet sich nur einmal an
@@ -3237,6 +3237,52 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 | DI3 | Places per screen, saving an arrangement | DI2 |
 | DI4 | Stacks and areas | DI2 |
 
+### The PC in Home Assistant (Mini, 2 January 2027)
+
+„NyuOS soll eine eigene homeassistant Anbindung bekommen.“ Home Assistant sees the PC as one device. „Jede einzelne Option soll auch vom Rechner aus ausschaltbar sein.“
+
+**Wished for by Mini:** switching on and off, host name and IP address, media control, locking, energy use, switching the screen off.
+
+- **On:** Wake on LAN, sent by Home Assistant (NE7 sets the PC up for it). **Off, restart, sleep:** through the connection. Unsaved work asks on the PC first, with a time limit that can be set. A waiting security update is installed then, as always
+- **Media:** a real player with title, artist, cover, position, play, pause, next, volume and sound output. The same source as the media keys and TL5
+- **Lock:** always possible. **Unlocking from outside never exists,** not even as a switch
+- **Screen:** off, on and brightness, each screen separately where it can do that
+- **Energy:** watts now and kWh for the energy page of Home Assistant. On a battery it is measured. Otherwise the processor and the graphics card report what they use and the rest is estimated, and it says so. For the whole PC a plug with a meter is right; its value from Home Assistant can be shown in NyuOS instead
+
+**Proposed in addition, Mini chooses:**
+
+- Is somebody at the PC: active, idle since, locked. Good for the light and the heating
+- Microphone or camera in use, "in a call", for a light at the door. Only yes or no, never which program
+- Full screen or game running, sharing the screen
+- Battery: level, charging, time left, and a charging limit
+- Load of processor, memory and graphics card, temperatures, free space, health of the drives (HD2)
+- Updates waiting, last backup, with a button to back up now
+- Notification on the PC with picture and buttons, reading a text aloud
+- Do not disturb, dark mode, night light, wallpaper, volume and mute of the microphone
+- Own buttons: start a program or an automation of NyuOS that was released for it. Never free commands or a path from outside
+- Keys on the PC that trigger something in Home Assistant
+- Network: wired or wireless, signal, name of the network only if switched on separately
+- Which program is in front, off and with a hint, because it tells a lot about a person
+
+**The page on the PC:** Settings › Network › Home Assistant. Off by default. Groups "Zeigen" and "Steuern", a switch for each single thing with the value Home Assistant gets right now. What is switched off is not sent and disappears there; a command for it is refused by the PC itself, not only hidden. At the top "Alles anhalten", below it the last commands with time. Off in public networks. A company can forbid it.
+
+**How (looked up on 2 January 2027):**
+
+- Apps that register with Home Assistant like a phone can only bring [sensors](https://contributors.home-assistant.io/companion/mobile-app-api/sensors/), no buttons or players. [MQTT](https://www.home-assistant.io/integrations/mqtt/) can do buttons, switches and sensors, but no player, and needs a broker. A player needs [an integration of its own](https://contributors.home-assistant.io/core/entities/media-player/)
+- So NyuOS gets its own integration for Home Assistant, in a repository of its own. Home Assistant finds the PC by itself (mDNS), the PC shows a code, done. Only in the own network, encrypted, without a cloud. MQTT is the second way for those who do not want to install anything, without the player
+- The PC offers it in a process of its own with few rights. It can only do what is switched on. The link can be ended from both sides
+- The widgets use the other direction, NyuOS signed in to Home Assistant
+
+| Step | What | Needs |
+| --- | --- | --- |
+| HA1 | Clickable mockup: linking, the page with all switches, what it looks like in Home Assistant | nothing |
+| HA2 | Integration and link with a code, name, address, on and off, lock, restart | mDNS (D1) |
+| HA3 | Sensors: somebody there, battery, load, space, updates, energy | HA2, BA2, HD2 |
+| HA4 | Player and screen | HA2, TL5 |
+| HA5 | Notifications, own buttons, keys | HA2, automations |
+| HA6 | Switching on | NE7 |
+| HA7 | Second way over MQTT | HA3 |
+
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
 None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
@@ -3670,7 +3716,7 @@ Eine eingebaute App „Musik“ für Spotify, YouTube Music, Apple Music, Tidal,
 **Home Assistant,** in beide Richtungen und jede Richtung einzeln abschaltbar:
 
 1. **NyuOS spielt auf Lautsprechern im Haus.** Über die [WebSocket-Schnittstelle](https://developers.home-assistant.io/docs/api/websocket) findet die App die Abspielgeräte und steuert sie. Das geht mit Liedern vom eigenen Server, denn die holt sich der Lautsprecher dort. Eigene Dateien müsste der PC im Heimnetz anbieten. Spotify, YouTube Music, Tidal, Deezer und Apple Music spielen auf dem PC, ihr Ton wird nicht weitergereicht
-2. **Home Assistant steuert den PC.** Er erscheint dort als Abspielgerät, für Knöpfe, Anzeigen und Automationen, etwa „Musik aus, wenn niemand da ist“. Bei Windows macht [HASS.Agent](https://hassagent.readthedocs.io/en/latest/mediaplayer/mediaplayer-usage-and-examples/) das mit einer Erweiterung für Home Assistant. Ob NyuOS mit ihr spricht oder eine eigene mitbringt, vor J2 klären
+2. **Home Assistant steuert den PC.** Er erscheint dort als Abspielgerät, für Knöpfe, Anzeigen und Automationen, etwa „Musik aus, wenn niemand da ist“. Bei Windows macht [HASS.Agent](https://hassagent.readthedocs.io/en/latest/mediaplayer/mediaplayer-usage-and-examples/) das mit einer Erweiterung für Home Assistant. NyuOS bringt eine eigene mit, siehe „The PC in Home Assistant“
 3. **Der PC als Lautsprecher für mehrere Räume.** [Music Assistant](https://www.home-assistant.io/integrations/music_assistant) spielt über das offene Protokoll [Sendspin](https://www.matteralpha.com/industry-news/sendspin-1-0-airplay-sonos-proprietary-speakers) auf mehreren Geräten im Takt. Es ist noch nicht fertig (Stand September 2026: Vorabfassung zu 1.0). Eine [Bibliothek in Rust](https://docs.rs/crate/sendspin/0.3.4) gibt es unter MIT oder Apache 2.0, in der nachgelesenen Fassung ohne Tonausgabe
 
 - Die Verbindung zu Home Assistant gibt es nur einmal, dieselbe wie für Mello (M1). Der Zugang liegt im Speicher für Zugangsdaten
