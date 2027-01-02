@@ -20,8 +20,8 @@ missing! {
     u32 = 0x8000_4005, ERROR_NOT_SUPPORTED => RegisterApplicationRestart(2) UnregisterApplicationRestart(0);
     u32 = 0x8007_0490, ERROR_NOT_SUPPORTED => GetApplicationRestartSettings(4);
     u32 = 0x8000_4001, ERROR_NOT_SUPPORTED => WerRegisterRuntimeExceptionModule(2) WerUnregisterRuntimeExceptionModule(2);
-    // Eigenschaften eines Threads oder Programms wie Stromsparen, und Aufräumen im Heap
-    i32 = 0, ERROR_NOT_SUPPORTED => SetThreadInformation(4) GetThreadInformation(4) SetProcessInformation(4) GetProcessInformation(4);
+    // Eigenschaften eines Programms wie Stromsparen, die eines Threads stehen in `inspect`, und Aufräumen im Heap
+    i32 = 0, ERROR_NOT_SUPPORTED => SetProcessInformation(4) GetProcessInformation(4);
     // Schattenstapel nutzen wir nicht. Daten ausführen darf ohnehin kein Programm, das lässt sich nicht ändern.
     i32 = 0, 0 => IsUserCetAvailableInEnvironment(1);
     i32 = 0, ERROR_NOT_SUPPORTED => SetProcessDEPPolicy(1);

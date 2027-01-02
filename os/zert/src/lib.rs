@@ -401,6 +401,10 @@ impl<'a> Certificate<'a> {
         let usual = self.purposes.is_none_or(|list| oids(list).any(|oid| oid == purpose || oid == ANY_PURPOSE));
         usual && self.policies.is_none_or(|list| policies(list).any(|oid| oid == purpose || oid == ANY_POLICY))
     }
+    /// Issued by Microsoft for a package in its store. Instead of a company it only names a number, but the store has checked what the manifest says.
+    pub fn is_from_store(&self) -> bool {
+        self.is_for(PROGRAMS) && self.purposes.is_some_and(|list| oids(list).any(|oid| oid == STORE)) && self.policies.is_some_and(|list| policies(list).any(|oid| oid == STORE))
+    }
     /// Is exactly this purpose named in one of the two lists?
     fn names_purpose(&self, purpose: &[u8]) -> bool {
         self.purposes.is_some_and(|list| oids(list).any(|oid| oid == purpose)) || self.policies.is_some_and(|list| policies(list).any(|oid| oid == purpose))
@@ -416,6 +420,7 @@ fn policies(list: &[u8]) -> impl Iterator<Item = &[u8]> {
 }
 /// szOID_APPLICATION_CERT_POLICIES: written like the certificate policies of RFC 5280, but it lists purposes
 const APPLICATION_POLICIES: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 21, 10];
+const STORE: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 76, 3, 1];
 const ANY_POLICY: &[u8] = &[0x2b, 6, 1, 4, 1, 0x82, 0x37, 10, 12, 1];
 const ANY_PURPOSE: &[u8] = &[0x55, 0x1d, 37, 0];
 pub const SERVERS: &[u8] = &[0x2b, 6, 1, 5, 5, 7, 3, 1];

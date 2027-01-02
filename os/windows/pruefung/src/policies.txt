@@ -130,3 +130,16 @@ zurück Schriften: 0x10005
 zurück Bibliotheken: 0x70005
 zurück Kinder: 0x10005
 zurück ASLR: 0x40000005
+Thread 0: 0x1000024 0x0
+Thread 1: 0x1500524 0x1
+Thread 2: 0x40000057 0x40000057
+Thread 3: 0x10524 0x3
+Thread beim Start 0: 0x1000024 0x0
+Thread beim Start 1: 0x1500524 0x1
+Thread beim Start 3: 0x10524 0x3
+Thread 2 nach 0: 0x40000057
+Thread 2 nach 3: 0x40000057
+Thread 1 nach 3: 0x10005
+Thread 3 nach 1: 0x10000
+Thread 3 nach 2: 0x30057
+Thread 3 nach 3: 0x30000

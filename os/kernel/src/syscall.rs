@@ -885,6 +885,13 @@ impl Call<'_> {
                     }
                     return self.hand_over(&start[..word as usize], buffer, length as u32, needed);
                 }
+                if class as u32 == THREAD_DYNAMIC_CODE {
+                    if length as u32 != 4 {
+                        return Err(Status::INFO_LENGTH_MISMATCH);
+                    }
+                    let makes = self.get_thread(handle, THREAD_QUERY_INFORMATION)?.makes_code.load(Relaxed);
+                    return self.hand_over(&u32::from(makes).to_le_bytes(), buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }
@@ -2182,7 +2189,7 @@ impl Call<'_> {
         let [handle, address, buffer, size, count] = self.arguments()?;
         let (process, granted) = self.get_process_granted(handle, PROCESS_VM_WRITE)
             .or_else(|status| self.tell_done((0, status), count).and(Err(status)))?;
-        let code = granted & PROCESS_VM_OPERATION != 0 && !self.process().rules.has(rules::CODE);
+        let code = granted & PROCESS_VM_OPERATION != 0 && self.thread.may_make_code();
         if process.space.lock().is_none() {
             return Err(Status::PROCESS_IS_TERMINATING);
         }
@@ -4000,7 +4007,7 @@ impl Call<'_> {
                 false => Err(Status::CONFLICTING_ADDRESSES),
             });
         }
-        if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
+        if matches!(rights, Rights::Execute | Rights::Both) && !self.thread.may_make_code() {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
         if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
@@ -4095,7 +4102,7 @@ impl Call<'_> {
             PAGE_EXECUTE_WRITECOPY => Rights::Both,
             protection => rights(protection)?,
         };
-        if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
+        if matches!(rights, Rights::Execute | Rights::Both) && !self.thread.may_make_code() {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
         write(old_pointer, 0u32)?;
@@ -4268,6 +4275,21 @@ impl Call<'_> {
             let mask: u64 = read(buffer)?;
             let thread = self.get_thread(handle, THREAD_SET_INFORMATION)?;
             return if scheduler::set_thread_affinity(&thread, mask) { DONE } else { Err(Status::INVALID_PARAMETER) };
+        }
+        if class as u32 == THREAD_DYNAMIC_CODE {
+            if length as u32 != 4 {
+                return Err(Status::INFO_LENGTH_MISMATCH);
+            }
+            let wanted: u32 = read(buffer)?;
+            let thread = self.get_thread(handle, THREAD_SET_INFORMATION)?;
+            if wanted > 1 {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            if wanted == 1 && !thread.process.rules.has(rules::CODE_BY_THREAD) {
+                return Err(Status::ACCESS_DENIED);
+            }
+            thread.makes_code.store(wanted == 1, Relaxed);
+            return DONE;
         }
         if !matches!(class as u32, THREAD_PRIORITY | THREAD_BASE_PRIORITY) {
             return Err(Status::NOT_IMPLEMENTED);

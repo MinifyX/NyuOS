@@ -281,6 +281,8 @@ pub struct Thread {
     pub acting: Mutex<Option<Arc<Token>>>,
     /// Priorität, zu der er aus dem Hintergrund zurückkehrt. 0: Er ist nicht darin.
     pub resting: AtomicU32,
+    /// It asked to make code although its process must not, see `rules::CODE_BY_THREAD`.
+    pub makes_code: AtomicBool,
     ending: AtomicBool,
     status: AtomicU32,
     pub finished: Event,
@@ -786,6 +788,7 @@ impl Process {
             mutants: Mutex::new(Vec::new()),
             acting: Mutex::new(None),
             resting: AtomicU32::new(0),
+            makes_code: AtomicBool::new(false),
             ending: AtomicBool::new(false),
             status: AtomicU32::new(Status::PENDING.0),
             finished: Event::new(true),
@@ -1001,6 +1004,11 @@ impl Process {
 }
 
 impl Thread {
+    /// May it make memory executable that is not from a library?
+    pub fn may_make_code(&self) -> bool {
+        use crate::rules::{CODE, CODE_BY_THREAD};
+        !self.process.rules.has(CODE) || self.process.rules.has(CODE_BY_THREAD) && self.makes_code.load(Relaxed)
+    }
     /// Der TEB, den 32-Bit-Code über `fs` erreicht
     pub fn block_32(&self) -> Option<u32> {
         self.process.block_32.map(|_| (self.block + BLOCK_32) as u32)
@@ -1312,7 +1320,7 @@ pub fn turn(address: u64, instruction: u64, write: bool) -> bool {
     let thread = current();
     let process = &thread.process;
     // Mit der Regel „kein neuer Code“ wird nichts mehr ausführbar, was einmal beschreibbar war.
-    if if write { address / PAGE == instruction / PAGE } else { process.rules.has(crate::rules::CODE) } {
+    if if write { address / PAGE == instruction / PAGE } else { !thread.may_make_code() } {
         return false;
     }
     let mut space = process.space.lock();

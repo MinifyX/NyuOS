@@ -186,6 +186,13 @@ mod programs {
         for (name, file, wanted) in [("both", both, Ok("Beispiel GmbH")), ("any", any, Ok("Beispiel GmbH")), ("only the store", store, Err(Fault::Purpose)), ("only the second", other, Err(Fault::Purpose)),
             ("empty", empty, Err(Fault::Broken)), ("broken", broken, Err(Fault::Broken)), ("issuer", below, Err(Fault::Purpose)), ("stamped", old, Ok("Beispiel GmbH")), ("lifetime", short, Err(Fault::Expired))] {
             assert_eq!(signer(file, &trusted, NOW).as_deref(), wanted.as_ref().copied(), "{name}");
+            // The store names itself in both lists, here it is only in the second one.
+            if wanted.is_ok() {
+                let layout = crate::Layout::read(file, file.len()).unwrap();
+                let mut sum = |_| Some(<krypto::hash::Sha256 as krypto::hash::Hash>::of(&layout.parts.clone().map(|part| &file[part])).to_vec());
+                let found = crate::examine(&file[layout.signature.clone()], &mut sum, &trusted, NOW).unwrap();
+                assert!(!crate::Certificate::read(&found.path[0]).unwrap().is_from_store());
+            }
         }
     }
     #[test]

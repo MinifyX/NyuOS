@@ -99,6 +99,13 @@ Only the kernel installs packages (MSIX), see `os/kernel/src/packages.rs`. A pro
 - `paketdienst.exe` reads the archive, not the kernel. It has no network access and runs nothing from the package.
 - The kernel shows a card with the maker and the rights. After a yes it only installs a package with exactly this signature. Swapping the file in the meantime achieves nothing.
 - Only the system writes to `C:\Programme\WindowsApps`, not even an administrator can.
+- Signatures from the Microsoft Store count. Their certificates carry a list of allowed purposes of its own (1.3.6.1.4.1.311.21.10). `zert` reads it strictly: a certificate may only do what both lists allow, and a damaged or repeated list makes it invalid.
+- Such certificates only name the maker by a number. The card then shows the name from the manifest, and next to it that Microsoft confirms it.
+- Names for the console are in `C:\Programme\WindowsApps\Namen`. That folder comes last in `Path`, so a package cannot replace a command of the system.
+
+## Forbidding programs new code
+
+A program can forbid itself to generate code (`ProcessDynamicCodePolicy`). If it allows exceptions, a thread can exempt itself with `ThreadDynamicCodePolicy`, otherwise none can.
 
 There is no service for `.msi`. `msiexec.exe` installs by itself (`os/windows/msi`, the rules are in `os/msi`), with the rights of whoever starts it.
 

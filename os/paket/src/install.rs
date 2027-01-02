@@ -335,6 +335,9 @@ pub fn look_at<S: Store>(store: &mut S, source: &mut dyn Source, system: System)
         check(new, version, &others)?;
         let own = Certificate::read(&package.signer.path[0]).ok();
         let firm = |name: Option<&[u8]>| name.and_then(zert::organization);
+        let issuer = firm(own.as_ref().map(|own| own.issuer())).unwrap_or_default();
+        let from_store = own.as_ref().is_some_and(|own| own.is_from_store()) && issuer == "Microsoft Corporation";
+        let named = Some(&new.company).filter(|name| from_store && !name.is_empty() && !name.starts_with("ms-resource:"));
         // Der Titel darf auch auf einen Text im Paket zeigen, den hier noch niemand liest.
         let title = if new.title.is_empty() || new.title.starts_with("ms-resource:") { &new.identity.name } else { &new.title };
         let (rights, unknown) = rights(new);
@@ -348,8 +351,8 @@ pub fn look_at<S: Store>(store: &mut S, source: &mut dyn Source, system: System)
             pictures.push(bytes);
         }
         Ok(Preview { seal, title: title.clone(), version: new.identity.version, size: package.files.iter().map(|file| file.size).sum(),
-            company: firm(own.as_ref().map(|own| own.subject())).unwrap_or_else(|| new.identity.publisher.clone()),
-            issuer: firm(own.as_ref().map(|own| own.issuer())).unwrap_or_default(), rights, others: unknown, pictures })
+            company: firm(own.as_ref().map(|own| own.subject())).or_else(|| named.cloned()).unwrap_or_else(|| new.identity.publisher.clone()),
+            issuer, rights, others: unknown, pictures })
     })
 }
 /// Höchstens so viele Bilder kommen in Frage, und so groß darf eins sein.

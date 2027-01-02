@@ -271,7 +271,8 @@ pub fn test() {
     // By its other name it starts in the console, and the real `cmd` stays what it is. Ten is what comes from `cmd`, seven from the package.
     let named = put("names").unwrap();
     let say = |text: &str| String::from_utf8_lossy(&helper::run("cmd", format!("@echo off\r\n{text}\r\nexit\r\n").as_bytes(), Token::user(), 60 * SECOND, 1 << 16, false).unwrap()).into_owned();
-    let said = say("nyuseven\r\necho A%errorlevel%E\r\nnyuseven.exe x\r\necho B%errorlevel%E\r\ncmd /c exit 10\r\necho C%errorlevel%E\r\nwhere nyuseven");
+    let said = say("nyuseven\r\necho A%errorlevel%E\r\nnyuseven.exe x\r\necho B%errorlevel%E\r\ncmd /c exit 10\r\necho C%errorlevel%E\r\nwhere nyuseven\r\necho pakete|cmd /q /n");
+    assert!(said.lines().any(|line| line.trim() == named) && !said.lines().any(|line| line.trim() == "Namen"), "{said}");
     assert!(["A7E", "B7E", "C10E", r"C:\Programme\WindowsApps\Namen\nyuseven.exe"].iter().all(|part| said.contains(part)), "{said}");
     let (path, program) = (r"C:\Programme\WindowsApps\Namen\nyuseven.exe", format!(r"{FOLDER}\{named}\Programm.exe"));
     assert!(behind_name(path, &Token::user()).as_deref() == Some(&*program) && behind_name(&program, &Token::user()).is_none());

@@ -66,11 +66,13 @@ impl Shell {
             "ls" | "dateien" => run(&format!("dir {rest}")),
             "programme" => run(&format!("dir {PROGRAMS}")),
             "pakete" if rest.is_empty() => {
-                if sys::attributes(PACKAGES).is_none() {
+                // Beside the packages lies the folder with their names for the console. Only full names have four underscores.
+                let all: Vec<_> = sys::find(&format!("{PACKAGES}\\*")).into_iter().filter(|entry| entry.is_folder() && entry.name.matches('_').count() == 4).collect();
+                if all.is_empty() {
                     self.say("Es sind keine Pakete installiert.\r\n");
-                    return Some(0);
                 }
-                run(&format!("dir /b /ad {PACKAGES}"))
+                all.iter().for_each(|package| self.say(&format!("{}\r\n", package.name)));
+                0
             }
             "pakete" => {
                 let (order, full) = split_name(rest);

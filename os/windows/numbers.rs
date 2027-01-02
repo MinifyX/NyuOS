@@ -83,6 +83,8 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SHCreateMemStream", 12, 8), ("GetAcceptLanguagesA", 14, 8), ("GetAcceptLanguagesW", 15, 8), ("ConnectToConnectionPoint", 168, 24), ("IUnknown_GetWindow", 172, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4), ("SHStripMneumonicA", 203, 4), ("SHStripMneumonicW", 225, 4),
     ]),
     ("sysmisc", &[
+        // uxtheme, in the import library only by number
+        ("DrawThemeBackgroundEx", 47, 24),
         ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
         // wldap32
         ("ldap_sslinit", 217, CDECL), ("ldap_set_option", 211, CDECL), ("ldap_simple_bind_s", 60, CDECL), ("ldap_bind_s", 45, CDECL), ("ldap_unbind_s", 46, CDECL),

@@ -176,6 +176,7 @@ Manche Programme kommen als Paket, mit der Endung `.msix`, `.appx`, `.msixbundle
 - Apps, die nur begrenzte Rechte wollen, kann NyuOS noch nicht starten. Es sagt das und installiert sie nicht.
 - Ein installiertes Programm steht im Startmenü. Mit Rechtsklick und „Entfernen …“ verschwindet es wieder, NyuOS fragt vorher nach.
 - Zum Entfernen gibst du in der Konsole `pakete entfernen` und den Namen ein. Die Namen zeigt `pakete`.
+- Bringt ein Paket eigene Namen für die Konsole mit, startest du seine Programme dort damit, von jedem Ordner aus. Gibt es einen Namen schon, behält ihn das zuerst installierte Paket.
 
 Ältere Programme kommen oft als `.msi`, dem Paket des Windows Installers. Auch da genügt ein Doppelklick.
 
