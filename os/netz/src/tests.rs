@@ -1391,3 +1391,30 @@ fn computer_names() {
     assert_eq!(dated(2026, 12, 29), "NYUOS-291226");
     assert!(dated(2027, 1, 5).len() <= LONGEST_SHORT && is_valid(&dated(2027, 1, 5)));
 }
+
+/// A silent peer is asked whether it is still there. Without an answer the connection ends, with one it goes on.
+#[test]
+fn signs_of_life() {
+    let mut stack = stack();
+    let client = open(&mut stack, Kind::Stream, Permission::Allowed);
+    stack.set_alive(client, |alive| *alive = crate::Alive { on: true, after: 5000, every: 1000, tries: 3 }).unwrap();
+    let (port, first) = opened(&mut stack, client);
+    let questions = |stack: &mut Stack, now: u64| {
+        stack.run(now);
+        wire(stack, now).iter().map(|bytes| read_tcp(&read_ip(bytes).unwrap()).unwrap().number.wrapping_sub(first)).collect::<Vec<_>>()
+    };
+    let early = u32::MAX;
+    assert_eq!((questions(&mut stack, 4900), questions(&mut stack, 5001), questions(&mut stack, 5900)), (vec![], vec![early], vec![]));
+    deliver(&mut stack, 5950, FAR, OWN, TCP, &tcp(FAR, OWN, &Segment { from: 80, to: port, window: 5000, flags: ACK, number: 1001, ack: first, ..Default::default() }));
+    assert_eq!((questions(&mut stack, 10_900), stack.run(10_900)), (vec![], 10_950));
+    assert_eq!([10_950, 11_950, 12_950].map(|now| questions(&mut stack, now)), [vec![early], vec![early], vec![early]]);
+    assert_eq!(stack.error(client), Ok(None));
+    stack.run(13_950);
+    assert_eq!(stack.error(client), Ok(Some(Error::TimedOut)));
+    // Our own answer to such a question
+    let client = open(&mut stack, Kind::Stream, Permission::Allowed);
+    let (port, first) = opened(&mut stack, client);
+    let answers = from_far(&mut stack, port, Segment { flags: ACK, number: 1000, ack: first, ..Default::default() });
+    let answer = read_tcp(&read_ip(&answers[0]).unwrap()).unwrap();
+    assert_eq!((answers.len(), answer.number, answer.ack, answer.flags), (1, first, 1001, ACK));
+}

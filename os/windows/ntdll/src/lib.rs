@@ -119,6 +119,11 @@ pub unsafe extern "system" fn NtCancelIoFile(file: u64, own: *mut [Word; 2]) -> 
         status => status,
     }
 }
+/// Ends what this thread is waiting for without a request of its own.
+#[bridge::export]
+pub unsafe extern "system" fn NtCancelSynchronousIoFile(thread: u64, _result: u64, own: *mut [Word; 2]) -> Status {
+    cancel(thread, 0, nt::net::CANCEL_THREAD, own)
+}
 unsafe fn cancel(file: u64, result: u64, own_thread: u32, own: *mut [Word; 2]) -> Status {
     let status = NyuCancelRequest(file, result, own_thread);
     if !own.is_null() {

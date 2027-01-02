@@ -5616,6 +5616,10 @@ impl Call<'_> {
             }
             NyuCancelRequest => {
                 let [_, overlapped, own] = self.arguments()?;
+                if own as u32 == nt::net::CANCEL_THREAD {
+                    let thread = self.get_thread(first, THREAD_TERMINATE)?;
+                    return if scheduler::call_off(&thread) { DONE } else { Err(Status::NOT_FOUND) };
+                }
                 let wanted = Some(overlapped).filter(|&overlapped| overlapped != 0);
                 let thread = (own as u32 != 0).then_some(self.thread.id);
                 match self.get(first, 0, Some)? {

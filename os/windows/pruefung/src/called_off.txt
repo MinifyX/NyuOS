@@ -1,0 +1,7 @@
+nichts lesen: ja, Ende 0, Antwort (0, 995, 0), danach !1168
+lesen: ja, Ende 0, Antwort (0, 995, 0), danach !1168
+weiter: 1 1 5 true
+schreiben: ja, Ende 0, Antwort (0, 995, 0), danach !1168
+ohne Auftrag: !1168, Ende 0, Antwort (1, 0, 77), danach !1168
+warten auf jemanden: ja, Ende 0, Antwort (0, 995, 77), danach !1168
+ohne Recht: !5, falsches Handle: !6 !6

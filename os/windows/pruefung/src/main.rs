@@ -165,6 +165,8 @@ mod depth;
 mod holders;
 mod whole;
 mod policy;
+mod alive;
+mod called_off;
 mod shown;
 mod modes;
 mod places;
@@ -652,6 +654,14 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "tiefe" => {
             same(&depth::run(), include_str!("depth.txt"));
             say!("Stapel: OK");
+        }
+        "abbrechen" => {
+            same(&called_off::run(), include_str!("called_off.txt"));
+            say!("Abbrechen: OK");
+        }
+        "lebenszeichen" => {
+            same(&alive::run(), include_str!("alive.txt"));
+            say!("Lebenszeichen: OK");
         }
         "richtlinien" => {
             same(&policy::run(), include_str!("policy.txt"));

@@ -3,7 +3,7 @@
 //!
 //! Zwei Wege bringen Pakete herein: die Leitung und der Rechner selbst. Welcher es war, steht an jedem Paket dabei, und nur
 //! danach richtet sich die Firewall.
-use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, filter::{Flow, Guard, Verdict, Why}, firewall::{may_enter, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Connection, State},
+use crate::{agent::{is_home, Room, Target, HERE}, dhcp::{Dhcp, News}, dns, filter::{Flow, Guard, Verdict, Why}, firewall::{may_enter, Permission, ANSWER_TIME}, identity::Known, manual::Manual, meter::Meter, ndp::{Config6, Discovery, Place}, outside::Outside, tcp::{Alive, Connection, State},
     wire::{self, as_v4, is_any, is_host, is_loopback, v4, Address, Ip, Mac, Segment, ACK, EVERYONE, FIN, LOOPBACK, RST, SYN, V4}, watch::{Sign, Watch}, Error};
 use alloc::{boxed::Box, collections::{BTreeMap, VecDeque}, string::String, vec::Vec};
 
@@ -138,6 +138,7 @@ struct Socket {
     /// Zuletzt gemeldeter Zustand
     seen: u32,
     nodelay: bool,
+    alive: Alive,
     /// Er gehört einem Programm im Raum dieses KI-Agenten, siehe `agent`. 0 = in keinem
     room: u32,
 }
@@ -280,7 +281,7 @@ impl Stack {
             Kind::Stream => Role::Idle,
             Kind::Datagram => Role::Datagrams { received: VecDeque::new(), peer: None, contacts: Vec::new(), callers: Vec::new(), held: Vec::new(), shut: [false; 2] },
         };
-        self.add(Socket { owner, permission, open: false, family, local: Address::default(), role, parent: None, seen: 0, nodelay: false, room: 0 })
+        self.add(Socket { owner, permission, open: false, family, local: Address::default(), role, parent: None, seen: 0, nodelay: false, alive: Alive::default(), room: 0 })
     }
     pub fn family(&mut self, id: Id) -> Result<Family, Error> {
         Ok(self.socket(id)?.family)
@@ -641,7 +642,7 @@ impl Stack {
             }
             role => {
                 let mut connection = Connection::connect(local, to, inside, first);
-                connection.nodelay = socket.nodelay;
+                (connection.nodelay, connection.alive) = (socket.nodelay, socket.alive);
                 *role = Role::Connection(Box::new(connection));
             }
         }
@@ -678,10 +679,10 @@ impl Stack {
         // Der Platz der Verbindung wird frei, sie selbst zieht um.
         let Some(socket) = self.sockets[new.0 as usize & 0xffff].1.take() else { return Err(Error::Invalid) };
         let place = self.socket(target)?;
-        let nodelay = place.nodelay;
-        *place = Socket { nodelay, seen: 0, ..socket };
+        let (nodelay, alive) = (place.nodelay, place.alive);
+        *place = Socket { nodelay, alive, seen: 0, ..socket };
         if let Role::Connection(connection) = &mut place.role {
-            connection.nodelay = nodelay;
+            (connection.nodelay, connection.alive) = (nodelay, alive);
         }
         Ok(from)
     }
@@ -701,7 +702,7 @@ impl Stack {
             _ => return Err(Error::NotConnected),
         }
         let fresh = Socket { owner: socket.owner, permission: socket.permission, open: socket.open, family: socket.family, local: if keep { socket.local } else { Address::default() },
-            role: Role::Idle, parent: None, seen: 0, nodelay: socket.nodelay, room: socket.room };
+            role: Role::Idle, parent: None, seen: 0, nodelay: socket.nodelay, alive: socket.alive, room: socket.room };
         let mut old = core::mem::replace(socket, fresh);
         if let Role::Connection(connection) = &mut old.role {
             connection.leave(now);
@@ -750,6 +751,15 @@ impl Stack {
         socket.nodelay = on;
         if let Role::Connection(connection) = &mut socket.role {
             connection.nodelay = on;
+        }
+        Ok(())
+    }
+    /// Changes when a silent peer is asked whether it is still there.
+    pub fn set_alive(&mut self, id: Id, change: impl FnOnce(&mut Alive)) -> Result<(), Error> {
+        let socket = self.socket(id)?;
+        change(&mut socket.alive);
+        if let Role::Connection(connection) = &mut socket.role {
+            connection.alive = socket.alive;
         }
         Ok(())
     }
@@ -1234,7 +1244,7 @@ impl Stack {
                     return true;
                 }
                 Role::Listener(..) if socket.local.port == local.port && socket.family.covers(socket.local.ip, local.ip) => {
-                    listener = Some((id, socket.owner, socket.permission, socket.open, socket.family, socket.nodelay, socket.room));
+                    listener = Some((id, socket.owner, socket.permission, socket.open, socket.family, (socket.nodelay, socket.alive), socket.room));
                 }
                 _ => {}
             }
@@ -1260,7 +1270,7 @@ impl Stack {
             return true;
         }
         if segment.flags & (SYN | ACK) == SYN {
-            if let Some((parent, owner, permission, open, family, nodelay, room)) = listener {
+            if let Some((parent, owner, permission, open, family, (nodelay, alive), room)) = listener {
                 // Seit dem Verbinden kann hier ein anderer angefangen haben zu warten.
                 let caller = self.sockets.iter().flat_map(|(_, socket)| socket).find(|socket| matches!(&socket.role, Role::Connection(connection)
                     if inside && connection.local == remote && connection.remote == local)).map_or(0, |socket| socket.room);
@@ -1272,10 +1282,10 @@ impl Stack {
                 let Ok(Socket { role: Role::Listener(_, most), .. }) = self.socket(parent) else { return false };
                 if waiting < *most {
                     let mut connection = Connection::accept(local, remote, inside, first, segment, limit);
-                    (connection.nodelay, connection.entered) = (nodelay, !inside);
+                    (connection.nodelay, connection.alive, connection.entered) = (nodelay, alive, !inside);
                     // Ist kein Platz, versucht es die andere Seite noch einmal.
                     let _ = self.add(Socket { owner, permission, open, family, local, role: Role::Connection(Box::new(connection)),
-                        parent: Some(parent), seen: 0, nodelay, room });
+                        parent: Some(parent), seen: 0, nodelay, alive, room });
                 }
                 return true;
             }

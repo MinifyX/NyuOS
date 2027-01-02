@@ -239,3 +239,28 @@ pub unsafe extern "system" fn GetModuleFileNameW(module: u64, buffer: *mut u16, 
 pub unsafe extern "system" fn GetModuleFileNameA(module: u64, buffer: *mut u8, size: u32) -> u32 {
     path(module).map_or(0, |path| give_cut(&narrow(&path), buffer, size))
 }
+
+/// Is there a library behind the name of a group of functions, such as `api-ms-win-core-file-l1-2-0`? The groups are those that exist under
+/// Windows and that the loader knows here too. It does not say that every function in them is there.
+#[bridge::export]
+pub unsafe extern "system" fn IsApiSetImplemented(name: *const u8) -> i32 {
+    const CORE: [&str; 43] = ["apiquery", "comm", "com", "console", "datetime", "debug", "delayload", "errorhandling", "fibers", "file", "handle", "heap", "heap-obsolete", "interlocked", "io",
+        "job", "kernel32-legacy", "largeinteger", "libraryloader", "localization", "localization-obsolete", "memory", "namedpipe", "path", "privateprofile", "processenvironment", "processthreads",
+        "processtopology", "profile", "psapi", "realtime", "registry", "rtlsupport", "shutdown", "string", "synch", "sysinfo", "threadpool", "timezone", "url", "util", "version", "winrt"];
+    const CRT: [&str; 15] = ["conio", "convert", "environment", "filesystem", "heap", "locale", "math", "multibyte", "private", "process", "runtime", "stdio", "string", "time", "utility"];
+    if name.is_null() {
+        return 0;
+    }
+    let name = alloc::string::String::from_utf8_lossy(core::ffi::CStr::from_ptr(name.cast()).to_bytes()).to_ascii_lowercase();
+    let name = name.strip_suffix(".dll").unwrap_or(&name);
+    // Behind the last -l: level, version, patch
+    let Some((group, level)) = name.rsplit_once("-l") else { return 0 };
+    let mut numbers = level.split('-').map(|number| number.parse::<u32>().ok());
+    let fits = matches!((numbers.next(), numbers.next(), numbers.next(), numbers.next()), (Some(Some(1..=3)), Some(Some(0..=3)), Some(Some(0..=9)), None));
+    let known = match group.strip_prefix("api-ms-win-") {
+        Some("security-base" | "security-sddl" | "shcore-scaling") => true,
+        Some(group) => group.strip_prefix("core-").is_some_and(|group| CORE.contains(&group)) || group.strip_prefix("crt-").is_some_and(|group| CRT.contains(&group)),
+        None => false,
+    };
+    (fits && known).into()
+}

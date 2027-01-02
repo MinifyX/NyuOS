@@ -32,6 +32,25 @@ pub enum State {
     Dead,
 }
 
+/// Signs of life (RFC 9293, 3.8.4): asks a silent peer whether it is still there. Times in milliseconds
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Alive {
+    pub on: bool,
+    /// After this much silence
+    pub after: u32,
+    /// Between two questions without an answer
+    pub every: u32,
+    /// So many unanswered questions end the connection.
+    pub tries: u32,
+}
+impl Default for Alive {
+    fn default() -> Self {
+        Alive { on: false, after: 7_200_000, every: 1000, tries: 10 }
+    }
+}
+/// More often would only be noise.
+const LEAST_PAUSE: u32 = 100;
+
 /// Nummern laufen im Kreis.
 fn after(a: u32, b: u32) -> bool {
     a.wrapping_sub(b) as i32 > 0
@@ -50,6 +69,11 @@ pub struct Connection {
     pub was_open: bool,
     pub error: Option<Error>,
     pub nodelay: bool,
+    pub alive: Alive,
+    /// When something last came from the peer, and how many questions it has left unanswered since
+    heard: u64,
+    asked: u32,
+    ask_now: bool,
 
     /// Ältestes Unbestätigtes, Nächstes, Höchstes je Gesendetes
     oldest: u32,
@@ -102,7 +126,7 @@ pub struct Connection {
 
 impl Connection {
     fn new(local: Address, remote: Address, inside: bool, first: u32, state: State) -> Self {
-        Connection { local, remote, state, inside, entered: false, accepted: state == State::Accepting, was_open: false, error: None, nodelay: false, oldest: first, next: first, highest: first,
+        Connection { local, remote, state, inside, entered: false, accepted: state == State::Accepting, was_open: false, error: None, nodelay: false, alive: Alive::default(), heard: 0, asked: 0, ask_now: false, oldest: first, next: first, highest: first,
             outgoing: VecDeque::new(), window: 0, window_from: (0, 0), shift: 0, shifts: false, most: LEAST.into(), finished: false, fin_acked: false,
             congestion: 0, threshold: usize::MAX, repeats: 0, recover: None, resend: false, probe: false, smooth: None,
             wait: FIRST_WAIT, fastest: u64::MAX, round: None, timing: None, retry_at: None, tries: 0, expected: 0, incoming: VecDeque::new(), edge: 0,
@@ -156,7 +180,14 @@ impl Connection {
     }
     pub fn deadline(&self) -> Option<u64> {
         let over = self.over_at.filter(|_| self.orphan.is_some());
-        [self.retry_at, self.orphan, over].into_iter().flatten().min()
+        [self.retry_at, self.orphan, over, self.question_at()].into_iter().flatten().min()
+    }
+
+    /// When the next question is due. While something is on its way, its repeats already show whether anybody is there.
+    fn question_at(&self) -> Option<u64> {
+        let quiet = self.alive.on && self.state == State::Open && self.orphan.is_none() && self.outgoing.is_empty() && self.next == self.oldest;
+        let pause = |time: u32| u64::from(time.max(LEAST_PAUSE));
+        quiet.then(|| self.heard + pause(self.alive.after) + u64::from(self.asked) * pause(self.alive.every))
     }
 
     // Seite des Programms
@@ -239,6 +270,7 @@ impl Connection {
     // Seite des Netzes
 
     pub fn segment(&mut self, now: u64, segment: &Segment<&[u8]>, limit: usize) {
+        (self.heard, self.asked) = (now, 0);
         match self.state {
             State::Dead => {}
             State::Connecting => self.greeted(now, segment, limit),
@@ -485,6 +517,14 @@ impl Connection {
         if self.orphan.is_some_and(|at| now >= at) {
             self.abort(Error::TimedOut, true);
         }
+        if self.question_at().is_some_and(|at| now >= at) {
+            if self.asked >= self.alive.tries.max(1) {
+                self.abort(Error::TimedOut, true);
+                return;
+            }
+            self.asked += 1;
+            self.ask_now = true;
+        }
         if self.retry_at.is_none_or(|at| now < at) || self.state == State::Dead {
             return;
         }
@@ -561,6 +601,11 @@ impl Connection {
                     emit(segment);
                 }
                 self.stream(now, limit, &mut emit);
+                if core::mem::take(&mut self.ask_now) {
+                    // One number too early: The peer has that already and says so.
+                    let segment = self.build(self.oldest.wrapping_sub(1), ACK, Vec::new(), limit);
+                    emit(segment);
+                }
                 if self.ack_now {
                     // Nach einer Wiederholung steht `next` weit hinten, mit so einer alten Nummer nähme die Gegenseite es nicht an.
                     let most = self.oldest.wrapping_add(self.window);

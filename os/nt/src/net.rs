@@ -38,6 +38,17 @@ pub const SOCKET_NODELAY: u32 = 5;
 pub const SOCKET_BOTH: u32 = 6;
 /// Wert: 1 wartet auch beim Schicken nicht auf den Benutzer, wenn die Firewall fragt
 pub const SOCKET_HURRIED: u32 = 7;
+/// Signs of life. Value: 1 asks a silent peer whether it is still there
+pub const SOCKET_ALIVE: u32 = 8;
+/// Value: milliseconds of silence before the first question
+pub const SOCKET_ALIVE_AFTER: u32 = 9;
+/// Value: milliseconds between two questions
+pub const SOCKET_ALIVE_EVERY: u32 = 10;
+/// Value: after so many unanswered questions the connection ends
+pub const SOCKET_ALIVE_TRIES: u32 = 11;
+
+/// For `NyuCancelRequest` in place of `own_thread`: The handle is a thread, and what ends is the pipe it is waiting for without `OVERLAPPED`.
+pub const CANCEL_THREAD: u32 = 2;
 
 /// Zustand, siehe `netz`
 pub const STATE_READABLE: u32 = 1;

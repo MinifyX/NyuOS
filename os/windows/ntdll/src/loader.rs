@@ -604,7 +604,7 @@ fn real_name(name: &str) -> &str {
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "imagehlp.dll" | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
+            | "imagehlp.dll" | "ndfapi.dll" | "tdh.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
         // Pseudo consoles to take along. The one that comes with a program brings its own console, and that needs a driver of Windows.
         "conpty.dll" => "sysmisc.dll",
@@ -624,8 +624,8 @@ include!("../../numbers.rs");
 
 /// Das steht bei uns in der `kernel32`, unter Windows aber nur in der `kernelbase`. Wer in der `kernel32` danach fragt, darf es nicht finden:
 /// Programme erkennen daran, was für ein Windows sie vor sich haben.
-const ONLY_IN_BASE: [&str; 22] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
-    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
+const ONLY_IN_BASE: [&str; 23] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
+    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "IsApiSetImplemented", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
     "PathCchRemoveFileSpec", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "UnmapViewOfFile2", "VirtualAlloc2",
     "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
 
