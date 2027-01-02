@@ -6,6 +6,7 @@
 #![cfg_attr(not(test), no_std)]
 extern crate alloc;
 
+pub mod mic;
 pub mod wave;
 
 pub type Pair = [i32; 2];
