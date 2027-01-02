@@ -94,7 +94,8 @@ TESTS = {
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
     # Dateimanager und Speicherplatz
-    "dateien": [OK, "dateimanager: OK", "dateivorschau: OK", "Test Dateien: OK"],
+    "dateien": [OK, "dateimanager: OK", "Test Dateien: OK"],
+    "dateien-2": [OK, "dateivorschau: OK", "Test Dateien 2: OK"],
     "skripte": [OK, "Test Skripte: OK"],
     "schutz": [OK, "Signaturen: OK", "Virenschutz: OK", "Virenschutz, fremd: OK", "Test Virenschutz: OK"],
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
@@ -170,7 +171,7 @@ TESTS = {
 # Ohne Angabe eine einfache CPU ohne SMEP und SMAP.
 MODERN = "max,la57=off"
 CPUS = {"programme": MODERN, "smap": MODERN, "smep": MODERN, "altecpu": "Nehalem", "zufall": MODERN, "zufall-alt": "Nehalem",
-        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "skripte": MODERN, "dienste": MODERN, "rechte": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "fremde-2": MODERN, "miteinander": MODERN, "hintergrund": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
+        "datentraeger": MODERN, "windows": MODERN, "oberflaeche": MODERN, "dateien": MODERN, "dateien-2": MODERN, "skripte": MODERN, "dienste": MODERN, "rechte": MODERN, "pakete": MODERN, "msi": MODERN, "agenten": MODERN, "freigaben": MODERN, "freigaben-still": MODERN, "verbinden": MODERN, "schutz": MODERN, "schutz-ausfall": MODERN, "fremde": MODERN, "fremde-2": MODERN, "miteinander": MODERN, "hintergrund": MODERN, "ton": MODERN, "grafikkarte": MODERN, "karte-3d": MODERN, "anordnung": MODERN, "anordnung-125": MODERN, "anordnung-misch": MODERN, "laufzeiten": MODERN, "groessen": MODERN}
 # Beim Ansehen rechnet die echte CPU, das ist rund achtmal so schnell. Geht das auf diesem PC nicht, nimmt QEMU das Nächste
 # in der Reihe. Unter Windows braucht es das Feature „Windows-Hypervisor-Plattform“. Die Tests rechnen weiter ohne, denn
 # sie bilden bestimmte CPUs nach, auch alte mit Lücken.
@@ -191,10 +192,10 @@ KEYS = {
 # Strg+C beendet das Programm sofort. Seine Antwort muss vorher da sein, auch wenn der Rechner viel zu tun hat.
 AFTER_ANSWER = {"windows": ("Gelesen: drei\n", "x x ctrl+c h a l l o ret")}
 # Hier wird viel geschrieben, danach wird das Abbild geprüft.
-CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
-WITH_DISK = {*CARDS, *(f"{name}-1" for name in HALVED - {"3-gb-speicher"}), "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "fremde-2", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
+CHECKED = {*CARDS, "agenten", "freigaben", "freigaben-still", "verbinden", "layouts", "erkennen", "kuerzel", "vorlage", "datentraeger", "programme", "zufall", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "ausschalten", "neustart"}
+WITH_DISK = {*CARDS, *(f"{name}-1" for name in HALVED - {"3-gb-speicher"}), "agenten", "freigaben", "freigaben-still", "verbinden", "ton", "grafikkarte", "anordnung", "anordnung-125", "anordnung-misch", "karte-allein", "fruehtippen", "fruehtippen-1", "fenster", "fenster-2", "ps2maus", "ps2maus-2", "fein", "fein-2", "tastatur", "tastatur-1", "layouts", "erkennen", "erkennen-1", "kuerzel", "vorlage", "vorlage-1", "programme", "altecpu", "zufall", "zufall-alt", "datentraeger", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "msi", "schutz", "schutz-ausfall", "fremde", "fremde-2", "miteinander", "hintergrund", "laufzeiten", "groessen", "ausschalten", "neustart"}
 # Dieselben Prüfungen noch einmal mit dem 32-Bit-Prüfprogramm, das liegt auf einem eigenen Datenträger unter gleichem Namen.
-for name in ("windows", "fremde", "fremde-2", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
+for name in ("windows", "fremde", "fremde-2", "miteinander", "ton", "dienste", "rechte", "skripte", "oberflaeche", "dateien", "dateien-2", "laufzeiten", "freigaben", "freigaben-still", "verbinden", "msi"):
     TESTS[f"{name}-32"], CPUS[f"{name}-32"] = TESTS[name], CPUS[name]
     WITH_DISK.add(f"{name}-32")
     for places in (KEYS, AFTER_ANSWER):
@@ -206,7 +207,7 @@ for name in ("windows", "fremde", "fremde-2", "miteinander", "ton", "dienste", "
 CORES = 4
 # Beim Ansehen: So bleibt auf diesem PC genug für alles andere.
 VIEW_CORES = max(1, min(8, (os.cpu_count() or 2) // 2))
-for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "skripte", "dienste", "rechte", "pakete", "fremde", "fremde-2", "miteinander", "hintergrund", "datentraeger"):
+for name in ("programme", "altecpu", "panikthread", "zufall", "zufall-alt", "windows", "oberflaeche", "dateien", "dateien-2", "skripte", "dienste", "rechte", "pakete", "fremde", "fremde-2", "miteinander", "hintergrund", "datentraeger"):
     TESTS[f"{name}-kerne"], CPUS[f"{name}-kerne"] = [*TESTS[name], f"CPU-Kerne: {CORES} von {CORES}\n"], CPUS.get(name, "qemu64")
     if name in WITH_DISK:
         WITH_DISK.add(f"{name}-kerne")

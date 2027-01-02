@@ -1088,18 +1088,22 @@ pub fn connecting() {
 /// Dateimanager und Speicherplatz
 pub fn files() {
     run("pruefung", "dateimanager", 0);
-    run("pruefung", "dateivorschau", 0);
-    manager();
     let space = open(r"C:\Programme\Speicherplatz.exe").unwrap();
     open_and_close("Speicherplatz", &space, &["", "\"C:\\Benutzer\"", "/Dateiarten", "/Größte Dateien", "/Ordner", "\"C:\\gibt es nicht\""]);
     crate::shell::test_disk();
     let photos = open(r"C:\Programme\Fotos.exe").unwrap();
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
+    println!("Test Dateien: OK");
+}
+/// The second half in a VM of its own: previews, the window of "Dateien" and the Admin Center
+pub fn files_more() {
+    run("pruefung", "dateivorschau", 0);
+    manager();
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
     open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "/aufgaben", "taskschd.msc", "/automationen", "/variablen", "/hosts", "services.msc", "devmgmt.msc"]);
     let viewer = open(r"C:\Windows\System32\eventvwr.exe").unwrap();
     open_and_close("eventvwr", &viewer, &[""]);
-    println!("Test Dateien: OK");
+    println!("Test Dateien 2: OK");
 }
 
 /// Eigene Ordner und neue Programme auf einem anderen Laufwerk
