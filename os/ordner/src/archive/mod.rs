@@ -17,6 +17,9 @@ mod lzma;
 pub mod pack;
 mod pkzip;
 mod ppmd;
+mod rar;
+mod rar_new;
+mod rar_old;
 mod seven;
 mod tar;
 #[cfg(test)]
@@ -238,6 +241,9 @@ pub fn unpack(source: &mut dyn Source, help: Help, sink: &mut dyn Sink) -> Got {
     let head = file.load(0, file.size.min(1024))?;
     let out = &mut Out { sink, file: &file, by_place: true, entries: 0, lost: None };
     let whole = || Ok::<_, Fault>(Input::new(file.piece(0, file.size)?));
+    if rar::is_head(&head) {
+        return rar::unpack(&file, help, out);
+    }
     match *head {
         [0x1f, 0x8b, ..] => return single(gzip::Gzip::new(whole()?), out),
         [b'B', b'Z', b'h', b'1'..=b'9', 0x31 | 0x17, ..] => return single(bzip::Bzip::new(whole()?), out),

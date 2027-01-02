@@ -236,7 +236,8 @@ fn other_zips() {
 #[test]
 fn passwords() {
     for (name, data, names) in [("kennwort.7z", file!("kennwort.7z"), false), ("namen.7z", file!("namen.7z"), true), ("alt.zip", file!("alt.zip"), false), ("aes.zip", file!("aes.zip"), false),
-        ("aes128.zip", file!("aes128.zip"), false)] {
+        ("aes128.zip", file!("aes128.zip"), false), ("kennwort5.rar", file!("kennwort5.rar"), false), ("namen5.rar", file!("namen5.rar"), true), ("ohnepruefung5.rar", file!("ohnepruefung5.rar"), false),
+        ("kennwort3.rar", file!("kennwort3.rar"), false), ("namen3.rar", file!("namen3.rar"), true)] {
         assert!(holds(name, all_with(data, Some("Seestern7"))).is_empty(), "{name}");
         let (done, taken) = take(data);
         assert!(done == Err(if names { Fault::LockedNames } else { Fault::Locked }) && !taken.begun, "{name}: {done:?}");
@@ -252,6 +253,8 @@ fn passwords() {
             assert!(done.is_ok() && taken.all.iter().filter(|one| one.1 == Some(Err(Fault::Broken))).count() == 1, "{done:?}");
         }
     }
+    // RAR 3 calculates long ones in a strange way.
+    assert!(holds("long", all_with(file!("langes3.rar"), Some("Ein wirklich langes Kennwort mit Seestern7"))).is_empty());
     // A password too much does no harm.
     assert!(holds("lzma2", all_with(file!("lzma2.7z"), Some("egal"))).is_empty());
 }
@@ -264,8 +267,35 @@ fn cabinets() {
 #[test]
 fn guessed() {
     // The small memory of the second one fills up again and again.
-    for (name, data) in [("ppmd", file!("ppmd.7z")), ("ppmd small", file!("ppmdklein.7z"))] {
+    for (name, data) in [("ppmd", file!("ppmd.7z")), ("ppmd small", file!("ppmdklein.7z")), ("rar", file!("geraten.rar"))] {
         assert!(holds_all(name, data).is_empty(), "{name}");
+    }
+}
+#[test]
+fn rar() {
+    for (name, data) in [("neu", file!("neu.rar")), ("alt", file!("alt.rar"))] {
+        assert!(holds_all(name, data).is_empty(), "{name}");
+    }
+    let plain = all(file!("neu.rar"));
+    let (Some(Ok(lines)), Some(Ok(code))) = (&plain["text.txt"], &plain["code.bin"]) else { panic!() };
+    for (name, data) in [("dicht", file!("dicht.rar")), ("sieben", file!("sieben.rar")), ("altdicht", file!("altdicht.rar"))] {
+        let more = holds_all(name, data);
+        let mixed = [&lines[lines.len() - 9000..lines.len() - 3000], b".", &code[9000..12000]].concat();
+        assert!(more.len() == 2 && more["nochmal.txt"] == Some(Ok(mixed)) && more["noch ein.txt"] == Some(Ok(code[5000..9000].to_vec())), "{name}");
+    }
+}
+#[test]
+fn rar_in_parts() {
+    for parts in [[&file!("teile5.part1.rar")[..], file!("teile5.part2.rar"), file!("teile5.part3.rar"), file!("teile5.part4.rar")], [file!("alt.part01.rar"), file!("alt.part02.rar"), file!("alt.part03.rar"), b"no RAR"]] {
+        let starts: Vec<u64> = parts.iter().scan(0, |at, part| Some(core::mem::replace(at, *at + part.len() as u64))).skip(1).collect();
+        let (done, taken) = take_with(&parts.concat(), Help { parts: &starts, password: None });
+        assert_eq!(done, Ok(()));
+        assert!(holds("parts", taken.all.into_iter().map(|(entry, content)| (text(&entry.name), content)).collect()).is_empty());
+        // The last one is missing, then the first one.
+        let (done, taken) = take_with(&parts[..2].concat(), Help { parts: &starts[..1], password: None });
+        assert!(done == Ok(()) && taken.all.last().unwrap().1 == Some(Err(Fault::Part)), "{done:?}");
+        let (_, taken) = take_with(&parts[1..3].concat(), Help { parts: &[parts[1].len() as u64], password: None });
+        assert_eq!(taken.all[0].1, Some(Err(Fault::Part)));
     }
 }
 impl zip::Target for Memory {
@@ -460,7 +490,7 @@ fn survives_damage() {
     for data in [file!("lzma.7z"), file!("lzma2.7z"), file!("bcj2.7z"), file!("bzip2.7z"), file!("deflate64.zip"), file!("lzma.zip"), file!("copy.7z")] {
         damaged(data, 300, true);
     }
-    for data in [file!("x.tar.bz2"), file!("sha.tar.xz"), file!("crc64.tar.xz"), file!("stark.tar.zst"), file!("teile.tar.zst"), file!("zip.cab"), file!("lzx.cab"), file!("ppmd.7z")] {
+    for data in [file!("x.tar.bz2"), file!("sha.tar.xz"), file!("crc64.tar.xz"), file!("stark.tar.zst"), file!("teile.tar.zst"), file!("zip.cab"), file!("lzx.cab"), file!("neu.rar"), file!("dicht.rar"), file!("sieben.rar"), file!("alt.rar"), file!("altdicht.rar"), file!("geraten.rar"), file!("ppmd.7z")] {
         damaged(data, 300, false);
     }
     let tar = unzipped_tar(file!("gnu.tar.gz"));

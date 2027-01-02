@@ -166,8 +166,9 @@ unsafe fn foreign_archives(path: &dyn Fn(&str) -> String) {
     store(&path("disc.iso"), &image);
     store(&path("lines.tar.gz"), packed!("pax.tar.gz"));
     store(&path("sieben.7z"), packed!("bcj2.7z"));
+    store(&path("neu.rar"), packed!("neu.rar"));
     let mut wanted = None;
-    for (file, folder) in [("sieben.7z", "sieben"), ("lines.tar.gz", "lines"), ("disc.iso", "disc")] {
+    for (file, folder) in [("sieben.7z", "sieben"), ("lines.tar.gz", "lines"), ("disc.iso", "disc"), ("neu.rar", "neu")] {
         assert_eq!(unpack(file), 0, "{file}");
         let found = [r"text.txt", r"code.bin", r"leer.txt"].map(|name| load(&path(&format!(r"{folder}\{name}"))).unwrap());
         assert!(found[0].starts_with(b"Zeile 0: ") && found[2].is_empty() && exists(&path(&format!(r"{folder}\leerer Ordner"))) && wanted.get_or_insert(found.clone()) == &found, "{file}");
