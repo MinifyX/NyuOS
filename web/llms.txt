@@ -72,7 +72,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was geplant ist
 
-- Reihenfolge: als Nächstes die großen Lücken für Windows-Programme, also VLC, Git, Node.js, VS Code, Discord und Spotify, dann mehr Videoformate, DirectX 9 bis 11 zuerst ohne Grafikkarte, .NET mit WPF, Office und danach 3D mit Grafikkarte. Danach kommen Paketverwaltung, echte Drucker, WLAN und Bluetooth und die Installation auf echten PCs
+- Reihenfolge: als Nächstes die großen Lücken für Windows-Programme, also VLC, VS Code, Discord und Spotify, dann mehr Videoformate, DirectX 9 bis 11 zuerst ohne Grafikkarte, .NET mit WPF, Office und danach 3D mit Grafikkarte. Danach kommen Paketverwaltung, echte Drucker, WLAN und Bluetooth und die Installation auf echten PCs
 - Umsteigen von Windows und vom Mac: Beim Einrichten holt NyuOS die Daten von der angesteckten alten Festplatte (bei BitLocker mit dem Wiederherstellungsschlüssel) oder vom laufenden alten Rechner per LAN oder WLAN, ohne Internet und ohne Konto. Dazu ein kleines Programm für Windows, das NyuOS auf demselben PC daneben einrichtet. Windows bleibt, bis man es selbst entfernt. Noch nicht angefangen
 - Beleuchtung: Tastatur, Maus, Lüfter, RAM und Mainboard mit OpenRGB, ohne Programm des Herstellers
 - Ton: mehrere Ausgaben und mehrere Mikrofone zugleich, 3D-Ton über Kopfhörer, Künstlermodus ohne jede Bearbeitung, eigene Mischung für den Stream, eingebautes Soundboard für eigene Klangdateien, Mischpulte wie RØDECaster Pro II und GoXLR ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO, Bluetooth-Kopfhörer mit gutem Klang im Gespräch. Aufnehmen geht schon, NyuOS fragt vorher je Programm
