@@ -72,6 +72,7 @@ mod taskbar;
 mod thumbs;
 mod tones;
 mod traffic;
+mod voice;
 mod wallpaper;
 mod web;
 
@@ -353,6 +354,8 @@ enum Action {
     Tone(tones::Do),
     /// Mikrofon
     Hearing(hearing::Do),
+    /// Opens the window for the sound of the microphone.
+    Voice,
     About(about::Do),
     Naming(naming::Do),
     Storage(storage::Do),
@@ -1676,6 +1679,7 @@ unsafe fn act(window: u64, action: Action) {
         }
         Action::Tone(what) => tones::act(window, what),
         Action::Hearing(what) => hearing::act(window, what),
+        Action::Voice => complain(window, if voice::open() { Ok(()) } else { Err("Das Fenster ließ sich nicht öffnen.") }),
         Action::Sound(what) => {
             complain(window, sound::act(what));
             scroll(window, 0); // Mit Kanälen ist die Seite länger.
@@ -2569,6 +2573,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if let Some(order) = rest.strip_prefix("/einrichten") {
         return setup::run(order.trim());
+    }
+    if let Some(order) = rest.strip_prefix("/mikrofonklang") {
+        return voice::run(order.trim());
     }
     if let Some(tab) = rest.strip_prefix("/editor") {
         return editor::run(tab.trim(), None);

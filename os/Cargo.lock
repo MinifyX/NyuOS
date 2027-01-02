@@ -405,15 +405,20 @@ version = "26.12.0-vorschau"
 dependencies = [
  "assoc",
  "base",
+ "blatt",
  "bridge",
  "client",
  "grafik",
  "gui",
+ "klang",
+ "klangwerk",
  "krypto",
+ "mikroblatt",
  "netz",
  "nt",
  "ordner",
  "papierkorb",
+ "rahmen",
  "secure",
  "uhrwerk",
  "zert",
@@ -690,6 +695,16 @@ version = "26.12.0-vorschau"
 dependencies = [
  "grafik",
  "ordner",
+]
+
+[[package]]
+name = "mikroblatt"
+version = "26.12.0-vorschau"
+dependencies = [
+ "blatt",
+ "grafik",
+ "klang",
+ "klangwerk",
 ]
 
 [[package]]
