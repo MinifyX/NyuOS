@@ -27,6 +27,12 @@ pub const TRAY_DROP: u32 = 2;
 pub const TRAY_FOCUS: u32 = 3;
 /// Schreibt nach `place`, wo es liegt: links, oben, rechts, unten in Punkten. Ist die Übersicht zu, gilt der Pfeil.
 pub const TRAY_PLACE: u32 = 4;
+/// The same call for the taskbar. Is the calling program pinned (`place[0]`), and may it ask for that (`place[1]`)?
+pub const TRAY_PINNED: u32 = 5;
+/// It wants to be pinned. Waits for the answer of the user, `place[0]` is 1 if it is pinned afterwards.
+pub const TRAY_PIN: u32 = 6;
+/// `tip` is the AppUserModelID it gave itself.
+pub const TRAY_NAME: u32 = 7;
 pub const TRAY_SIDE: u32 = 48;
 /// Zusätze zu `TRAY_SET`
 pub const TRAY_MESSAGE: u32 = 1;

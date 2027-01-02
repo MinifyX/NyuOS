@@ -51,6 +51,7 @@ pub mod lock;
 pub mod paint;
 pub mod passage;
 pub mod pill;
+pub mod pins;
 pub mod popup;
 mod ring;
 pub mod run;
@@ -76,7 +77,7 @@ pub use caret::set_caret;
 pub use carry::{accept_files, give_files, may_carry, over_files, set_carried};
 pub use control::{agents_changed, Agent};
 pub use day::{shown_programs, Shown};
-pub use tabs::{close_tab, empty_console, name_tab, open_agent, open_console};
+pub use tabs::{close_tab, empty_console, name_tab, add_unseen, clear_unseen, place_unseen, remove_unseen, resize_unseen, open_agent, open_console};
 #[cfg(feature = "selftest")]
 pub use tabs::{open_admin_tab, press_tab_key};
 pub use embed::{embed, embedded, give_keys};
@@ -412,6 +413,8 @@ enum Drag {
     Resize(u32, u8, (i32, i32), Rect),
     /// Markiert in der Konsole.
     Mark,
+    /// A pinned program in the taskbar, see `pins`
+    Pin,
     /// Nichts mehr, aber auch das Loslassen geht kein Programm etwas an.
     Ignore,
 }
@@ -505,6 +508,8 @@ struct Desktop {
     console: tabs::Console,
     /// Weitere Fenster der Konsole, aus herausgezogenen Tabs
     consoles: Vec<tabs::Console>,
+    /// Pseudo consoles: programs write there, and nobody sees it.
+    unseen: Vec<terminal::Terminal>,
     start: start::Start,
     popup: Option<popup::Popup>,
     /// Startmenü, Kalender, Mitteilungen und Kontrollzentrum auf dem Weg hinein oder hinaus
@@ -735,6 +740,7 @@ fn open(screen: Framebuffer, log: &str) {
         dirty: Vec::new(),
         console: tabs::Console::default(),
         consoles: Vec::new(),
+        unseen: Vec::new(),
         start: start::Start::default(),
         popup: None,
         motions: Default::default(),
@@ -1883,8 +1889,7 @@ impl Desktop {
             Hit::Care(spot) => self.press_care(spot),
             Hit::Plan(field) => self.press_plan(field),
             Hit::Menu(Some(at)) => self.choose(at),
-            Hit::Dock(i) => self.press_dock(i),
-            Hit::Taskbar(id) => self.press_slot(id),
+            Hit::Dock(_) | Hit::Taskbar(_) => self.press_program(hit),
             Hit::Window(id, part) => {
                 self.click_window(id, part);
                 let Some(window) = self.find(id) else { return };
@@ -1962,6 +1967,11 @@ impl Desktop {
             self.end_drag();
             return;
         }
+        if matches!(self.drag, Some(Drag::Pin)) {
+            self.release_pin();
+            self.end_drag();
+            return;
+        }
         let done = self.end_drag();
         if let Some(Drag::Strip(strip, ..)) = done {
             return self.release_strip(strip);
@@ -2025,6 +2035,7 @@ impl Desktop {
             }
             Some(Drag::Strip(strip, from, moves)) => self.drag_strip(strip, from, moves),
             Some(Drag::Mark) => self.drag_console(),
+            Some(Drag::Pin) => self.drag_pin(),
             _ => {}
         }
     }

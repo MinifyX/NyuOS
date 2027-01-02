@@ -117,10 +117,10 @@ pub unsafe extern "system" fn MapViewOfFile3(mapping: u64, process: u64, base: u
         false => base,
     }
 }
-/// Mit `flags` bliebe die Stelle als Platzhalter belegt. Das gibt es hier nicht.
+/// With `MEM_PRESERVE_PLACEHOLDER` a placeholder stays.
 #[bridge::export]
 pub unsafe extern "system" fn UnmapViewOfFile2(process: u64, address: u64, flags: u32) -> i32 {
-    if flags != 0 { fail(ERROR_INVALID_PARAMETER) } else { done(NtUnmapViewOfSection(process, address)) }
+    done(NtUnmapViewOfSectionEx(process, address, flags))
 }
 #[bridge::export]
 pub unsafe extern "system" fn FlushViewOfFile(address: u64, size: u64) -> i32 {

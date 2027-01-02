@@ -244,7 +244,7 @@ unsafe fn object(handle: u64, size: i32, buffer: *mut u8, wide: bool) -> i32 {
                 return 0;
             }
             let Some(dib) = b.dib.as_ref().filter(|_| !b.is_plain) else { return put(info, size, buffer) };
-            let info = BitmapInfo { stride: dib.stride as i32, depth: dib.format.depth() as u16, bits: dib.bits.cast(), ..info };
+            let info = BitmapInfo { stride: dib.format.stride(b.logical.0) as i32, depth: dib.format.depth() as u16, bits: dib.bits.cast(), ..info };
             if buffer.is_null() || need < size_of::<DibInfo>() as i32 {
                 return put(info, size, buffer);
             }

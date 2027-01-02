@@ -4,6 +4,7 @@ use crate::{disk::{self, spawn, Real}, store};
 use alloc::{boxed::Box, collections::VecDeque, format, string::String, vec::Vec};
 use client::{kernel32::{GetTickCount64, Sleep}, Mutex};
 use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
+use krypto::Secret;
 use ordner::{work::*, Path};
 use restzeit::{Amount, Estimate, Price};
 
@@ -28,6 +29,21 @@ pub struct Question {
     pub new: Info,
     pub old: Info,
 }
+/// An archive that needs a password
+#[derive(Clone)]
+pub struct Locked {
+    pub path: Path,
+    /// Even the names in there are encrypted.
+    pub names: bool,
+    /// The last one did not fit.
+    pub wrong: bool,
+    /// Archives that come after this one
+    pub next: Vec<Path>,
+    /// There is an answer, and it is being tried.
+    pub checking: bool,
+    /// Each time it asks has its own number.
+    pub number: u32,
+}
 #[derive(Clone, Default)]
 pub struct State {
     pub title: String,
@@ -38,6 +54,7 @@ pub struct State {
     pub worked: u64,
     pub waiting: usize,
     pub question: Option<Question>,
+    pub locked: Option<Locked>,
     pub estimate: Option<Estimate>,
     /// Wann es zuletzt weiterging
     pub moved: u64,
@@ -47,9 +64,19 @@ struct Queue {
     running: bool,
     state: State,
     answer: Option<(Choice, bool)>,
+    /// The password, and whether it also counts for the archives behind it
+    password: Option<(Secret, bool)>,
+    asked: u32,
+}
+impl State {
+    /// The number of the password question that is open right now
+    pub fn locked(&self) -> Option<u32> {
+        self.locked.as_ref().filter(|locked| !locked.checking).map(|locked| locked.number)
+    }
 }
 static QUEUE: Mutex<Queue> = Mutex::new(Queue { orders: VecDeque::new(), running: false, state: State { title: String::new(), pane: 0, now: Vec::new(),
-    progress: Progress { files: 0, all_files: 0, bytes: 0, all_bytes: 0, counting: false }, worked: 0, waiting: 0, question: None, estimate: None, moved: 0 }, answer: None });
+    progress: Progress { files: 0, all_files: 0, bytes: 0, all_bytes: 0, counting: false }, worked: 0, waiting: 0, question: None, locked: None, estimate: None, moved: 0 }, answer: None,
+    password: None, asked: 0 });
 const RUN: u8 = 0;
 const PAUSE: u8 = 1;
 const STOP: u8 = 2;
@@ -80,6 +107,11 @@ pub fn pause(on: bool) {
 pub fn stop() {
     WISH.store(STOP, SeqCst);
 }
+/// No password for this archive. The question is gone at once, not only when the other thread looks.
+pub fn leave_locked() {
+    QUEUE.lock().state.locked = None;
+    stop();
+}
 /// Bricht alles ab und wartet, bis nichts Halbes mehr daliegt.
 pub fn stop_all() {
     QUEUE.lock().orders.clear();
@@ -95,10 +127,25 @@ pub fn answer(choice: Choice, all: bool) {
         queue.answer = Some((choice, all));
     }
 }
+/// The answer to the question for a password. With `keep` the archives right behind it get it too, it is never written down.
+pub fn unlock(password: Secret, keep: bool) {
+    let mut queue = QUEUE.lock();
+    if let Some(locked) = queue.state.locked.as_mut().filter(|locked| !locked.checking) {
+        locked.checking = true;
+        queue.password = Some((password, keep));
+    }
+}
 
 struct Watcher {
     always: Option<Choice>,
     last: u64,
+    /// The password from the archive before this one
+    kept: Option<Secret>,
+    /// It was already tried here.
+    tried: bool,
+    /// Did a password come from the user for this archive?
+    typed: bool,
+    names: bool,
 }
 impl Watcher {
     /// Wartet, solange pausiert ist. `false` = abbrechen
@@ -135,6 +182,10 @@ impl Control for Watcher {
             state.moved = time;
         }
         state.progress = *progress;
+        // Something came out, so the password was right.
+        if progress.bytes > 0 {
+            state.locked = None;
+        }
         if queue.state.now != now {
             queue.state.now = now.to_vec();
         }
@@ -160,6 +211,36 @@ impl Control for Watcher {
             }
         }
     }
+    fn password(&mut self, archive: &[u16], error: u32) -> Result<Secret, u32> {
+        self.names |= error == LOCKED_NAMES;
+        if let Some(kept) = self.kept.as_ref().filter(|_| !self.tried) {
+            self.tried = true;
+            return Ok(kept.clone());
+        }
+        {
+            let mut queue = QUEUE.lock();
+            queue.asked = queue.asked.wrapping_add(1);
+            let next = queue.orders.iter().map_while(|order| if let Task::Unpack(path) = &order.task { Some(path.clone()) } else { None }).collect();
+            // A kept one that does not fit here was nobody's mistake.
+            let locked = Locked { path: archive.to_vec(), names: self.names, wrong: error == WRONG && self.typed, next, checking: false, number: queue.asked };
+            (queue.state.locked, queue.password) = (Some(locked), None);
+        }
+        loop {
+            unsafe { Sleep(30) };
+            let mut queue = QUEUE.lock();
+            if WISH.load(SeqCst) == STOP {
+                queue.state.locked = None;
+                return Err(STOPPED);
+            }
+            if let Some((password, keep)) = queue.password.take() {
+                drop(queue);
+                self.last = unsafe { GetTickCount64() };
+                (self.typed, self.tried) = (true, true);
+                self.kept = keep.then(|| password.clone());
+                return Ok(password);
+            }
+        }
+    }
 }
 /// Was ein Gerät beim letzten Mal gekostet hat, liegt hier. Dateinamen stehen nie darin.
 const PRICES: &str = r"Software\NyuOS\Tempo";
@@ -172,7 +253,7 @@ fn device(task: &Task) -> Option<String> {
         Task::Copy { from, to } => ("Kopieren", from.first()?, to),
         Task::Move { from, to } => ("Verschieben", from.first()?, to),
         Task::Delete(all) => ("Löschen", all.first()?, all.first()?),
-        Task::Pack { from, to } => ("Packen", from.first()?, to),
+        Task::Pack { from, to, .. } => ("Packen", from.first()?, to),
         Task::Fresh { from, to } => ("Kopieren", from, to),
         Task::Unpack(from) => ("Entpacken", from, from),
         _ => return None,
@@ -194,10 +275,11 @@ fn remember(device: &str, price: Price) {
     }
 }
 fn work() {
+    let mut kept = None;
     loop {
         let order = {
             let mut queue = QUEUE.lock();
-            queue.answer = None;
+            (queue.answer, queue.password) = (None, None);
             let Some(order) = queue.orders.pop_front() else {
                 queue.running = false;
                 return;
@@ -208,8 +290,10 @@ fn work() {
         };
         let device = device(&order.task);
         QUEUE.lock().state.estimate = Some(Estimate::new(device.as_deref().and_then(known)));
-        let mut watcher = Watcher { always: None, last: unsafe { GetTickCount64() } };
+        kept = kept.filter(|_| matches!(order.task, Task::Unpack(_)));
+        let mut watcher = Watcher { always: None, last: unsafe { GetTickCount64() }, kept: kept.take(), tried: false, typed: false, names: false };
         let outcome = run(&mut Real, &mut watcher, &order.task);
+        kept = watcher.kept.take();
         let learned = QUEUE.lock().state.estimate.as_ref().and_then(Estimate::learned);
         if let (Some(device), Some(price)) = (device, learned) {
             remember(&device, price);

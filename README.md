@@ -32,7 +32,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 
 ## What works
 
-- **Unmodified Windows programs**, 64-bit and 32-bit, among them Notepad++, 7-Zip with its file manager and PuTTY
+- **Unmodified Windows programs**, 64-bit and 32-bit, among them Notepad++, 7-Zip with its file manager, PuTTY, Git with Git Bash, Visual Studio Code with its terminal, and VLC, which plays films with sound. Discord gets as far as its starting window, nobody has signed in there yet
 - **Browsers:** Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages from the internet and play videos with sound. Edge installs and shows its start page. They all still draw without a graphics card, and extensions are untested
 - **Its own desktop** with windows, taskbar or dock, start menu, search, notifications, control center, its own sounds and settings, sharp on high-resolution screens. Searching for "Task Manager" or "Paint" takes you to the matching NyuOS program
 - **Icons next to the clock** for programs that keep running in the background
@@ -40,7 +40,7 @@ This is not Linux with Wine on top. The kernel offers NT system calls, and the W
 - **Pictures that move:** paint effects onto your wallpaper and lock screen with a magic wand, brush or pen. Water ripples, snow falls, a line glows
 - **Text from around the world:** Greek, Cyrillic, Chinese, Japanese, Korean and color emojis, in the interface, in the console and in programs. Arabic, Hebrew, Thai and Hindi are still missing
 - **Several users** with passwords, their own folders and a lock screen. A PIN works for unlocking and for confirming administrator rights
-- **Its own apps:** file manager with tabs, tags and previews, photos, text editor, calculator, screenshots, painting, image resizing, music player, a free canvas for notes, automations, clock, wellbeing, disk usage, system monitor, admin center and a console with `cmd.exe` and SSH
+- **Its own apps:** file manager with tabs, tags and previews that unpacks ZIP, 7z, RAR, TAR, ISO and more, photos, text editor, calculator, screenshots, painting, image resizing, music player, a free canvas for notes, automations, clock, wellbeing, disk usage, system monitor, admin center and a console with `cmd.exe` and SSH
 - **Your browser stays yours:** links open in the browser you chose, even if a program wants to force Edge. The same goes for PDFs and other files
 - **Sound** with a mixer that has a slider for every program and groups them into game, chat, music and system. A program only gets the microphone if you say yes
 - **Network** with IPv4, IPv6 and a firewall that asks before a program goes online, at home and in a café separately if you like. A history shows how much each program exchanges with whom

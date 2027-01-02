@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Baut die Pakete für die Tests neu, mit openssl und den Werkzeugen aus dem Windows SDK (makeappx, signtool).
 
-Die Schlüssel entstehen jedes Mal neu in einem Wegwerfordner und verschwinden danach. In den Paketen steckt nur, was hier steht."""
-import glob, os, pathlib, random, re, shutil, subprocess, tempfile
+Die Schlüssel entstehen jedes Mal neu in einem Wegwerfordner und verschwinden danach. In den Paketen steckt nur, was hier steht.
+
+`python erzeugen.py names` only makes names.msix and its root names-root.bin: a package with a real small program that starts by other names in the console."""
+import glob, os, pathlib, random, re, shutil, struct, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 KIT = pathlib.Path(sorted(glob.glob(os.environ["ProgramFiles(x86)"] + r"\Windows Kits\10\bin\10.*\x64\makeappx.exe"))[-1]).parent
@@ -38,6 +40,23 @@ NEWER = MANIFEST.replace('Version="1.2.3.4"', 'Version="1.3.0.0"').replace("</De
 FRAME = re.sub("  <(Capabilities|Applications)>.*\n", "", MANIFEST).replace("NyuOS.Pruefung", "NyuOS.Rahmen").replace("1.2.3.4", "2.1.0.0").replace("<Properties>", "<Properties><Framework>true</Framework>")
 
 
+# One program that the menu shows and one for the console, each with names. `cmd.exe` already exists and has to stay what it is.
+NAMES = MANIFEST.replace("NyuOS.Pruefung", "NyuOS.Names").replace('xmlns:uap=', 'xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" xmlns:uap=', 1) \
+    .replace('IgnorableNamespaces="uap rescap"', 'IgnorableNamespaces="uap uap3 desktop rescap"').replace('Square44x44Logo="Logo.png"/></Application>', """Square44x44Logo="Logo.png"/>
+    <Extensions><uap3:Extension Category="windows.appExecutionAlias" Executable="Programm.exe" EntryPoint="Windows.FullTrustApplication"><uap3:AppExecutionAlias>
+      <desktop:ExecutionAlias Alias="nyuseven.exe"/><desktop:ExecutionAlias Alias="cmd.exe"/></uap3:AppExecutionAlias></uap3:Extension></Extensions></Application>""")
+
+
+def small():
+    """A PE file for the console with 64 bits. It ends at once, with 7."""
+    head = b"MZ".ljust(0x3C, b"\0") + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 240, 0x22)
+    # Same header as in zert/pruef/programme.py
+    head += struct.pack("<HBBIIIIIQIIHHHHHHIIIIHHQQQQII", 0x20B, 14, 0, 512, 0, 0, 0x1000, 0x1000, 0x140000000, 0x1000, 512, 6, 0, 0, 0, 6, 0, 0,
+                        0x2000, 512, 0, 3, 0x8100, 1 << 20, 4096, 1 << 20, 4096, 0, 16) + bytes(128)
+    head += b".text".ljust(8, b"\0") + struct.pack("<IIIIIIHHI", 512, 0x1000, 512, 512, 0, 0, 0, 0, 0x60000020)
+    return head.ljust(512, b"\0") + b"\xb8\x07\0\0\0\xc3".ljust(512, b"\0")
+
+
 def run(*command, **more):
     subprocess.run([str(part) for part in command], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, **more)
 
@@ -63,6 +82,13 @@ with tempfile.TemporaryDirectory() as name:
     run("openssl", "pkcs12", "-export", "-inkey", top / "e.key", "-in", top / "e.pem", "-certfile", top / "w.pem", "-passout", "pass:", "-out", top / "e.pfx")
     run("openssl", "x509", "-in", top / "w.pem", "-outform", "DER", "-out", top / "w.der")
     whole = (top / "w.der").read_bytes()
+    if sys.argv[1:] == ["names"]:
+        (HERE / "names-root.bin").write_bytes(len(whole).to_bytes(4, "little") + whole)
+        fill(top / "names", "x64", NAMES)
+        (top / "names" / "Programm.exe").write_bytes(small())
+        run(KIT / "makeappx.exe", "pack", "/o", "/d", top / "names", "/p", HERE / "names.msix")
+        run(KIT / "signtool.exe", "sign", "/fd", "SHA256", "/f", top / "e.pfx", HERE / "names.msix")
+        sys.exit()
     (HERE / "wurzel.bin").write_bytes(len(whole).to_bytes(4, "little") + whole)
     (top / "teile").mkdir()
     for architecture in ("x64", "x86"):

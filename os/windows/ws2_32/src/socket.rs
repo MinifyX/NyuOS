@@ -15,6 +15,8 @@ const NON_BLOCKING: u32 = 0x8004_667e;
 const READY_BYTES: u32 = 0x4004_667f;
 /// SIO_GET_EXTENSION_FUNCTION_POINTER
 const EXTRA_FUNCTION: u32 = 0xc800_0006;
+/// SIO_KEEPALIVE_VALS
+const ALIVE_VALUES: u32 = 0x9800_0004;
 /// SIO_BASE_HANDLE und SIO_BSP_HANDLE, auch die für `select` und `WSAPoll`: Hier sitzt nie etwas dazwischen.
 const BASE_HANDLES: [u32; 4] = [0x4800_0022, 0x4800_001b, 0x4800_001c, 0x4800_001d];
 
@@ -29,6 +31,20 @@ struct Own {
     sizes: [u32; 2],
     nodelay: bool,
     reuse: bool,
+    alive: Alive,
+}
+/// Signs of life: on, milliseconds before the first question and between two, number of questions
+#[derive(Clone, Copy)]
+struct Alive {
+    on: bool,
+    after: u32,
+    every: u32,
+    tries: u32,
+}
+impl Default for Alive {
+    fn default() -> Self {
+        Alive { on: false, after: 7_200_000, every: 1000, tries: 10 }
+    }
 }
 static OWN: Mutex<BTreeMap<u64, Own>> = Mutex::new(BTreeMap::new());
 
@@ -48,6 +64,13 @@ pub fn set_non_blocking(s: u64, on: bool) {
     change(s, |own| own.non_blocking = on);
     // Scheitert nur, wenn es den Anschluss nicht mehr gibt.
     let _ = control(s, SOCKET_HURRIED, None, on.into());
+}
+fn set_alive(s: u64, alive: Alive) -> Result<()> {
+    for (action, value) in [(SOCKET_ALIVE_AFTER, alive.after), (SOCKET_ALIVE_EVERY, alive.every), (SOCKET_ALIVE_TRIES, alive.tries), (SOCKET_ALIVE, alive.on.into())] {
+        control(s, action, None, value)?;
+    }
+    change(s, |own| own.alive = alive);
+    Ok(())
 }
 pub fn info(s: u64) -> Result<SocketInfo> {
     let mut info = SocketInfo::default();
@@ -519,6 +542,7 @@ pub unsafe extern "system" fn setsockopt(s: u64, level: i32, name: i32, value: *
                 self::info(listener)?;
                 let own = own(listener);
                 change(s, |new| *new = own);
+                set_alive(s, own.alive)?;
                 return control(s, SOCKET_NODELAY, None, own.nodelay.into());
             }
             // Nach `ConnectEx`, hier fehlt dann schon nichts mehr.
@@ -537,13 +561,27 @@ pub unsafe extern "system" fn setsockopt(s: u64, level: i32, name: i32, value: *
             // Zwei Programme am selben Port gibt es nie, das meldet `bind`.
             (SOCKET_LEVEL, 4) => change(s, |own| own.reuse = number != 0),
             (SOCKET_LEVEL, -5) if number != 0 => {}
-            // Ausschalten, was es gar nicht gibt: Lebenszeichen, Rundruf, Dringendes, Warten beim Schließen
-            (SOCKET_LEVEL, 0x8 | 0x20 | 0x100) if number == 0 => {}
+            (SOCKET_LEVEL, 0x8) if info.stream != 0 => set_alive(s, Alive { on: number != 0, ..own(s).alive })?,
+            // Ausschalten, was es gar nicht gibt: Rundruf, Dringendes, Warten beim Schließen
+            (SOCKET_LEVEL, 0x20 | 0x100) if number == 0 => {}
             (SOCKET_LEVEL, 0x80) if number & 0xffff == 0 => {}
             (SOCKET_LEVEL, -129) if number != 0 => {}
             (6, 1) if info.stream != 0 => {
                 control(s, SOCKET_NODELAY, None, u32::from(number != 0))?;
                 change(s, |own| own.nodelay = number != 0);
+            }
+            // TCP_KEEPIDLE, TCP_KEEPCNT and TCP_KEEPINTVL, in seconds
+            (6, 3 | 16 | 17) => {
+                if info.stream == 0 || number == 0 && name != 16 || number > 255 && name == 16 {
+                    return Err(INVALID);
+                }
+                let (mut alive, time) = (own(s).alive, number.saturating_mul(1000));
+                match name {
+                    3 => alive.after = time,
+                    16 => alive.tries = number,
+                    _ => alive.every = time,
+                }
+                set_alive(s, alive)?;
             }
             // IPV6_V6ONLY: nur solange er keine Adresse hat
             (IPV6_LEVEL, 27) if is_six(&info) => control(s, SOCKET_BOTH, None, u32::from(number == 0))?,
@@ -562,9 +600,18 @@ pub unsafe extern "system" fn getsockopt(s: u64, level: i32, name: i32, value: *
             return protocols::of_socket(s, value, length, name == 0x2005);
         }
         let own = own(s);
+        let mut most = 4;
         let number = match (level, name) {
+            (SOCKET_LEVEL, 0x8) if info.stream != 0 => {
+                most = 1;
+                own.alive.on.into()
+            }
+            (6, 3 | 16 | 17) if info.stream == 0 => return Err(INVALID),
+            (6, 3) => own.alive.after / 1000,
+            (6, 16) => own.alive.tries,
+            (6, 17) => own.alive.every / 1000,
             (SOCKET_LEVEL, 0x1007) if info.error != 0 => error_of(Status(info.error)),
-            (SOCKET_LEVEL, 0x1007 | 0x8 | 0x20 | 0x100) => 0,
+            (SOCKET_LEVEL, 0x1007 | 0x20 | 0x100) => 0,
             (SOCKET_LEVEL, 0x1008) => if info.stream != 0 { 1 } else { 2 },
             (SOCKET_LEVEL, 0x1001 | 0x1002) => own.sizes[name as usize & 1],
             (SOCKET_LEVEL, 0x2003) => match (info.stream, is_six(&info)) { // größtes Paket
@@ -582,7 +629,7 @@ pub unsafe extern "system" fn getsockopt(s: u64, level: i32, name: i32, value: *
             _ => return Err(NO_PROTOCOL_OPTION),
         };
         let bytes = number.to_le_bytes();
-        let count = (length.read().max(0) as usize).min(4);
+        let count = (length.read().max(0) as usize).min(most);
         if count == 0 {
             return Err(FAULT);
         }
@@ -632,6 +679,21 @@ pub unsafe extern "system" fn WSAIoctl(s: u64, code: u32, input: *mut u32, input
             }
             output.cast::<nt::Word>().write_unaligned(s as nt::Word);
             returned.write(WORD);
+            Ok(())
+        }));
+    }
+    if code == ALIVE_VALUES {
+        return answer(info(s).and_then(|info| {
+            if info.stream == 0 {
+                return Err(NOT_SUPPORTED);
+            }
+            if input.is_null() || input_length < 12 || returned.is_null() {
+                return Err(FAULT);
+            }
+            let [on, after, every] = input.cast::<[u32; 3]>().read_unaligned();
+            let before = own(s).alive;
+            set_alive(s, if on != 0 { Alive { on: true, after, every, ..before } } else { Alive { on: false, ..before } })?;
+            returned.write(0);
             Ok(())
         }));
     }

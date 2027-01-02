@@ -64,10 +64,13 @@ macro_rules! refuse {
 /// Prüfsumme über beliebige Bytes. Ohne Angabe ist es SHA-1.
 #[bridge::export]
 pub unsafe extern "system" fn CryptHashCertificate(_provider: u64, kind: u32, _flags: u32, data: *const u8, length: u32, target: *mut u8, size: *mut u32) -> i32 {
-    use krypto::{hash::{Hash, Sha256, Sha384, Sha512}, old::{Md5, Sha1}};
     let data = if length == 0 { &[] } else { core::slice::from_raw_parts(data, length as usize) };
+    hashed(if kind == 0 { 0x8004 } else { kind }, data, target, size)
+}
+unsafe fn hashed(kind: u32, data: &[u8], target: *mut u8, size: *mut u32) -> i32 {
+    use krypto::{hash::{Hash, Sha256, Sha384, Sha512}, old::{Md5, Sha1}};
     let sum = match kind {
-        0 | 0x8004 => Sha1::of(&[data]).to_vec(),
+        0x8004 => Sha1::of(&[data]).to_vec(),
         0x8003 => Md5::of(&[data]).to_vec(),
         0x800c => Sha256::of(&[data]).to_vec(),
         0x800d => Sha384::of(&[data]).to_vec(),
@@ -78,6 +81,32 @@ pub unsafe extern "system" fn CryptHashCertificate(_provider: u64, kind: u32, _f
         }
     };
     answer(&sum, target, size)
+}
+/// CERT_PUBLIC_KEY_INFO: name of the method, its parameters, then the key and how many bits at its end do not count
+#[repr(C)]
+pub struct PublicKey {
+    name: nt::Word,
+    parameters: [nt::Word; 2],
+    length: nt::Word,
+    bits: nt::Word,
+    unused: u32,
+}
+/// Hash of a public key the way it stands in a certificate. Without a kind it is MD5 here, unlike above.
+#[bridge::export]
+pub unsafe extern "system" fn CryptHashPublicKeyInfo(_provider: u64, kind: u32, _flags: u32, _encoding: u32, key: *const PublicKey, target: *mut u8, size: *mut u32) -> i32 {
+    let bytes = |start: nt::Word, length: nt::Word| if length as u32 == 0 || start == 0 { &[][..] } else { core::slice::from_raw_parts(start as usize as *const u8, length as u32 as usize) };
+    let Some(key) = key.as_ref().filter(|key| key.name != 0) else { return fail(0x8007_0057) };
+    let Some(name) = layout::oid_bytes(base::text::slice(key.name as usize as *const u8)) else { return fail(0x8009_3109) }; // CRYPT_E_ASN1_BADARGS
+    let parameters = bytes(key.parameters[1], key.parameters[0]);
+    let parameters = if parameters.is_empty() { &[5, 0] } else { parameters }; // NULL
+    let method = layout::wrapped(0x30, &[&layout::wrapped(6, &[&name]), parameters]);
+    // Bits that do not count are written as 0.
+    let (unused, mut content) = (key.unused as u8 & 7, bytes(key.bits, key.length).to_vec());
+    if let Some(last) = content.last_mut() {
+        *last &= 0xff << unused;
+    }
+    let bits = layout::wrapped(3, &[&[unused], &content]);
+    hashed(if kind == 0 { 0x8003 } else { kind }, &layout::wrapped(0x30, &[&method, &bits]), target, size)
 }
 refuse! {
     // Schlüssel zu eigenen Zertifikaten

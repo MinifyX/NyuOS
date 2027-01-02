@@ -9,6 +9,7 @@
 extern crate alloc;
 
 mod adapters;
+mod conpty;
 mod connections;
 mod media;
 mod properties;
@@ -32,6 +33,7 @@ macro_rules! refuse {
         }
     )*)* };
 }
+mod coin;
 mod devices;
 mod directory;
 mod theme;
@@ -44,18 +46,25 @@ refuse! {
     0 => i32 = 0 => IsThemePartDefined(3) IsAppThemed(0) IsThemeActive(0) IsCompositionActive(0) BufferedPaintRenderAnimation(2)
         IsThemeBackgroundPartiallyTransparent(3);
     NOT_SUPPORTED => u32 = NOT_IMPLEMENTED => BufferedPaintInit(0) BufferedPaintUnInit(0) BufferedPaintStopAllAnimations(1)
-        EndBufferedAnimation(2) EndBufferedPaint(2) CloseThemeData(1) DrawThemeBackground(6) DrawThemeParentBackground(3)
+        EndBufferedAnimation(2) EndBufferedPaint(2) CloseThemeData(1) DrawThemeBackground(6) DrawThemeBackgroundEx(6) DrawThemeParentBackground(3)
         DrawThemeText(9) DrawThemeTextEx(9) EnableThemeDialogTexture(2) GetThemeBackgroundContentRect(6) GetThemeColor(5) GetThemeFont(6)
         GetThemePartSize(7) GetThemeTransitionDuration(6) SetWindowTheme(3) SetWindowThemeAttribute(4) GetThemeMargins(7) DrawThemeEdge(8)
         GetCurrentThemeName(6) GetThemeBackgroundExtent(6) GetThemeBackgroundRegion(6) GetThemeBool(5) GetThemeDocumentationProperty(4) GetThemeEnumValue(5)
         GetThemeFilename(6) GetThemeInt(5) GetThemePosition(5) GetThemeString(6) GetThemeSysInt(3) GetThemeTextExtent(9) GetThemeTextMetrics(5)
         HitTestThemeBackground(10);
     0 => u32 = 0 => GetThemeSysBool(2);
+    // No window has an open theme, see `OpenThemeData`.
+    0 => u64 = 0 => GetWindowTheme(1);
+    // msdelta: differences between two files in Microsoft's own format, which nobody has described. Nothing here can read them.
+    NOT_SUPPORTED => i32 = 0 => ApplyDeltaProvidedB(10) GetDeltaInfoB(4);
     // powrprof: Schlafen kann NyuOS nur über das Startmenü.
     NOT_SUPPORTED => u8 = 0 => SetSuspendState(3);
     // dwmapi: Fenster setzt der Kernel zusammen, daran kann ein Programm nichts einstellen.
     NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmEnableBlurBehindWindow(2) DwmGetColorizationColor(2) DwmSetWindowAttribute(4) DwmGetWindowAttribute(4)
         DwmIsCompositionEnabled(1);
+    // dwmapi: no live pictures of other windows, so there is none to take away either.
+    NOT_SUPPORTED => u32 = 0x8007_0057 => DwmUnregisterThumbnail(1) DwmUpdateThumbnailProperties(2);
+    NOT_SUPPORTED => u32 = NO_COMPOSITION => DwmRegisterThumbnail(3) DwmQueryThumbnailSourceSize(2);
     // Den Rahmen zeichnet und bedient der Kernel, `dwmapi` nimmt keine Nachricht an.
     0 => i32 = 0 => DwmDefWindowProc(5);
     // winspool: Ohne Drucker gibt es auch kein gültiges Handle.
@@ -72,7 +81,7 @@ refuse! {
         IpRenewAddress(1) NotifyAddrChange(2) NotifyRouteChange(2) NotifyRouteChange2(5) NotifyIpInterfaceChange(5) NotifyUnicastIpAddressChange(5)
         CancelMibChangeNotify2(1);
     NOT_SUPPORTED => i32 = 0 => CancelIPChangeNotify(1) IcmpCloseHandle(1);
-    NOT_SUPPORTED => u32 = 0 => IcmpSendEcho(8) IcmpSendEcho2(11) IcmpSendEcho2Ex(12) Icmp6SendEcho2(12) IcmpParseReplies(2);
+    NOT_SUPPORTED => u32 = 0 => IcmpSendEcho(8) IcmpSendEcho2(11) IcmpSendEcho2Ex(12) Icmp6SendEcho2(12) IcmpParseReplies(2) Icmp6ParseReplies(2);
     NOT_SUPPORTED => u64 = u64::MAX => IcmpCreateFile(0) Icmp6CreateFile(0);
 }
 

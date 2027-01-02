@@ -62,6 +62,7 @@ const BIN: &str = r"\$Recycle.Bin";
 /// REG_SZ und REG_EXPAND_SZ
 const TEXT: u32 = 1;
 const EXPAND: u32 = 2;
+const NUMBER: u32 = 4;
 
 type Key = (u32, u32);
 
@@ -873,7 +874,6 @@ impl Volume {
             None => Some(parent.clone()),
             Some(last) => self.child(tree, &parent, last, &mut left)?,
         };
-        let positioned = request.options & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) != 0;
         let delete_on_close = request.options & FILE_DELETE_ON_CLOSE != 0;
         let Some(node) = found else {
             if matches!(request.disposition, FILE_OPEN | FILE_OVERWRITE) {
@@ -910,7 +910,7 @@ impl Volume {
             // Wie bei NT darf der, der etwas anlegt, damit alles tun, was er verlangt.
             let granted = if everything { FILE_ALL } else { wanted };
             let opening = node.join(granted, request.share, delete_on_close, true, who.is_some())?;
-            return Ok((File::new(self.clone(), node, opening, positioned), granted, FILE_CREATED));
+            return Ok((File::new(self.clone(), node, opening, request.options), granted, FILE_CREATED));
         };
 
         // Die falsche Art zählt bei Windows vor „gibt es schon“, außer jemand legt ausdrücklich einen Ordner an.
@@ -952,7 +952,7 @@ impl Volume {
         // ein Programm die Bibliotheken des Systems für alle unbrauchbar machen.
         let may_lock = allowed & FILE_WRITE_DATA != 0;
         let opening = node.join(granted, request.share, delete_on_close, may_lock, who.is_some())?;
-        let file = File::new(self.clone(), node, opening, positioned);
+        let file = File::new(self.clone(), node, opening, request.options);
         Ok((file, granted, if overwrite { FILE_OVERWRITTEN } else { FILE_OPENED }))
     }
 
@@ -1179,7 +1179,7 @@ impl File {
             opened.sharing += 1;
             opened.count += 1;
         }
-        let mut file = File::new(self.volume.clone(), self.node.clone(), opening, true);
+        let mut file = File::new(self.volume.clone(), self.node.clone(), opening, FILE_SYNCHRONOUS_NONALERT);
         file.trace = self.trace.clone();
         Ok(Arc::new(file))
     }
@@ -1606,6 +1606,19 @@ impl Volume {
     /// Legt so einen Wert an, den Schlüssel gibt es schon.
     fn set_text_value(self: &Arc<Self>, path: &str, kind: u32, text: &str) -> Result<(), Status> {
         let bytes: Vec<u8> = kind.to_le_bytes().into_iter().chain(text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes)).collect();
+        self.set_value(path, &bytes)
+    }
+    fn set_number_value(self: &Arc<Self>, path: &str, number: u32) -> Result<(), Status> {
+        self.set_value(path, &[NUMBER.to_le_bytes(), number.to_le_bytes()].concat())
+    }
+    fn number_value(self: &Arc<Self>, path: &str) -> Option<u32> {
+        let (file, ..) = self.open(&wide(path), None, &Request { access: FILE_READ_DATA, ..Request::reading() }).ok()?;
+        let bytes = if file.size() == 8 { file.load().ok()? } else { return None };
+        let [kind, number] = [0, 4].map(|at| bytes.get(at..at + 4).map(|part| u32::from_le_bytes([part[0], part[1], part[2], part[3]])));
+        if kind? == NUMBER { number } else { None }
+    }
+    /// In front the kind, behind it the data
+    fn set_value(self: &Arc<Self>, path: &str, bytes: &[u8]) -> Result<(), Status> {
         let (file, ..) = self.open(&wide(path), None, &Request { access: FILE_ALL, share: 0, disposition: FILE_OVERWRITE_IF, ..Request::reading() })?;
         let mut done = 0;
         file.write(Start::At(0), bytes.len() as u64, |place| {
@@ -1653,6 +1666,13 @@ impl Volume {
                 let whole = format!(r"{}:{home}\{folder}", char::from(self.letter));
                 let _ = self.set_text_value(&value, EXPAND, &usual).and_then(|()| self.set_text_value(&format!(r"{home}\{}\={name}", PLACE_KEYS[1]), TEXT, &whole));
             }
+        }
+        // Git Bash asks here before it runs programs inside a pseudo console. For that it looks into the one Windows makes, and ours is built
+        // differently. With this it uses its own pipes instead of reporting an error at every command. Whoever changes it keeps that.
+        let value = format!(r"{home}\Registry\Console\=ForceV2");
+        if self.number_value(&value).is_none() {
+            self.make_folder(&format!(r"{home}\Registry\Console"))?;
+            let _ = self.set_number_value(&value, 0);
         }
         // Wie bei Windows: Was Programme sich merken, steht nicht zwischen den eigenen Sachen.
         let hidden = Change { attributes: Some(FILE_ATTRIBUTE_HIDDEN), ..Change::default() };
@@ -1747,6 +1767,13 @@ pub fn set_text_value(key: &str, name: &str, text: &str) -> Result<(), Status> {
         volume.make_folder(&key[..end])?;
     }
     volume.set_text_value(&format!(r"{key}\={name}"), TEXT, text)
+}
+/// The same with a number. The key is there already.
+pub fn set_number_value(key: &str, name: &str, number: u32) -> Result<(), Status> {
+    system()?.set_number_value(&format!(r"{key}\={name}"), number)
+}
+pub fn number_value(path: &str) -> Option<u32> {
+    system().ok()?.number_value(path.get(2..)?)
 }
 /// Wem gehört diese Datei oder dieser Ordner?
 pub fn owner(path: &str) -> Option<Sid> {

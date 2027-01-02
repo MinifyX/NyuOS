@@ -46,6 +46,7 @@ Old programs compute with 32 bits. For them all libraries exist a second time, f
 | `msvcrt`, `msvcp140` | Runtime for C and C++, also for older versions |
 | `ws2_32`, `winhttp`, `wininet` | Network |
 | `crypt32`, `bcrypt`, `secur32` | Certificates and encryption |
+| `vulkan-1` | Finds a Vulkan driver and passes the calls on. Without a driver it reports that there is no device |
 | `sysmisc` | Many small libraries in one, the loader maps the names |
 
 `user32` takes care of buttons and text fields itself. The kernel only knows whole windows.
@@ -59,6 +60,8 @@ WebView2 shows a browser page in the middle of a program. The browser runs in pr
 - A hosted window may contain others, up to eight levels deep. Browsers need this for the window of their drawing process.
 
 Without a graphics card, browsers draw their page on the processor and hand the finished picture to DXGI, Direct3D 11 and DirectComposition. `sysmisc/src/surfaces.rs` does exactly that: create pictures, copy them and swap them in a window. Only callers that explicitly do without a graphics card (WARP) and ask for no feature level get this device. Everyone else still hears that there is no graphics card.
+
+If a program brings its own `d3d11.dll`, `d3d12.dll` or `dxgi.dll` in its folder, NyuOS loads that one instead of its own, like Windows. DXVK works this way, for example. It needs a Vulkan driver for that, and NyuOS does not ship one yet. As on Windows, drivers are listed in the registry under `SOFTWARE\Khronos\Vulkan\Drivers`.
 
 ## Text services
 

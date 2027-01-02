@@ -21,10 +21,10 @@ const USER: usize = 1;
 const PASSWORD: usize = 2;
 const FIELDS: [(usize, &str); 3] = [(HOST, "Adresse"), (USER, "Benutzername"), (PASSWORD, "Kennwort")];
 /// Noch einmal versuchen
-const TROUBLE: u32 = 0xe58a2b;
+pub const TROUBLE: u32 = 0xe58a2b;
 /// So lang ist höchstens, was in einem Feld steht.
 const MOST: usize = 250;
-const TRIANGLE: Lines = &[&[(80, 24), (142, 132), (18, 132), (80, 24)], &[(80, 64), (80, 94)], &[(80, 112), (80, 114)]];
+pub const TRIANGLE: Lines = &[&[(80, 24), (142, 132), (18, 132), (80, 24)], &[(80, 64), (80, 94)], &[(80, 112), (80, 114)]];
 const CHECK: Lines = &[&[(38, 84), (68, 112), (124, 50)]];
 
 const WIDTH: i32 = 576;
@@ -274,7 +274,7 @@ fn field(ui: &mut Ui, connect: &Connect, at: usize, name: &str) {
     ui.y += 13;
 }
 /// Kästchen mit Haken
-fn tick(ui: &Ui, place: Rect, action: Action, on: bool, enabled: bool) {
+pub fn tick(ui: &Ui, place: Rect, action: Action, on: bool, enabled: bool) {
     if ui.focused(action) {
         ui.round(&place.grown(3), 8, SURFACE, INK);
     }
@@ -436,8 +436,9 @@ unsafe fn focus(window: u64, press: Press, keys: bool) {
 unsafe fn typed(app: &App, field: usize) -> String {
     String::from_utf16_lossy(&window_text(app.fields[field])).trim().into()
 }
-unsafe fn typed_secret(app: &App) -> Secret {
-    let mut units = window_text(app.fields[PASSWORD]);
+/// What stands in this field, in UTF-8
+pub unsafe fn typed_secret(field: u64) -> Secret {
+    let mut units = window_text(field);
     let mut plain = Vec::with_capacity(3 * units.len());
     char::decode_utf16(units.iter().copied()).for_each(|c| plain.extend_from_slice(c.unwrap_or(char::REPLACEMENT_CHARACTER).encode_utf8(&mut [0; 4]).as_bytes()));
     krypto::wipe(&mut units);
@@ -465,7 +466,7 @@ unsafe fn next(window: u64) {
         (connect.step, connect.fault) = (if connect.step == Step::Login { Step::Login } else { Step::Form }, Some((USER, "Ohne Benutzernamen geht es nicht.")));
         return focus(window, Press::Field(USER), true);
     }
-    let secret = typed_secret(app);
+    let secret = typed_secret(app.fields[PASSWORD]);
     // Dasselbe Gerät noch einmal, diesmal mit dem gemerkten Kennwort
     let secret = if secret.is_empty() && connect.secret.is_some() && equal(&connect.user, &user) { connect.secret.take() } else { Some(secret) };
     begin(window, user, secret);
@@ -834,7 +835,7 @@ pub unsafe fn run(module: u64, path: &str) -> u32 {
     if window == 0 {
         return 1;
     }
-    let mut fields = [0; 4];
+    let mut fields = [0; FIELD_COUNT];
     for (at, _) in FIELDS {
         // WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, ES_AUTOHSCROLL, beim Kennwort ES_PASSWORD
         fields[at] = CreateWindowExW(0, wide("EDIT").as_ptr(), null(), 0x4401_0080 | if at == PASSWORD { 0x20 } else { 0 }, 0, 0, 10, 10, window, 10 + at as u64, 0, 0);

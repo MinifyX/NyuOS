@@ -1024,6 +1024,20 @@ pub extern "system" fn GetParent(handle: u64) -> u64 {
     let style = own.map_or_else(|| long(handle, -16) as u32, |own| own.0);
     home(handle).map_or(if style & WS_CHILD != 0 { DESKTOP } else { 0 }, |home| home.parent)
 }
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn GetModuleFileNameW(module: u64, buffer: *mut u16, size: u32) -> u32;
+}
+/// Which program or library made this window. Like on Windows only for windows of this process.
+#[bridge::export]
+pub unsafe extern "system" fn GetWindowModuleFileNameW(window: u64, buffer: *mut u16, size: u32) -> u32 {
+    if outside(window).is_some() {
+        return fail(ERROR_INVALID_WINDOW) as u32;
+    }
+    let instance = state().windows.get(&window).map(|window| window.instance);
+    instance.map_or_else(|| fail(ERROR_INVALID_WINDOW) as u32, |instance| GetModuleFileNameW(instance, buffer, size))
+}
 #[bridge::export]
 pub unsafe extern "system" fn IsWindow(window: u64) -> i32 {
     (window == DESKTOP || GetWindowThreadProcessId(window, core::ptr::null_mut()) != 0).into()

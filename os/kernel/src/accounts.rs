@@ -134,7 +134,7 @@ fn filled(text: &str, lines: &[(String, String)]) -> String {
     done + rest
 }
 fn base_environment(who: &Token) -> String {
-    let mut text = String::from("ComSpec=C:\\Windows\\System32\\cmd.exe\0OS=Windows_NT\0Path=C:\\Windows\\System32;C:\\Programme\0PATHEXT=.COM;.EXE;.BAT;.CMD\0\
+    let mut text = String::from("ComSpec=C:\\Windows\\System32\\cmd.exe\0OS=Windows_NT\0Path=C:\\Windows\\System32;C:\\Programme;C:\\Programme\\WindowsApps\\Namen\0PATHEXT=.COM;.EXE;.BAT;.CMD\0\
         PROCESSOR_ARCHITECTURE=AMD64\0SystemDrive=C:\0SystemRoot=C:\\Windows\0HOMEDRIVE=C:\0windir=C:\\Windows\0\
         ProgramData=C:\\ProgramData\0ALLUSERSPROFILE=C:\\ProgramData\0");
     text += &format!("COMPUTERNAME={}\0NUMBER_OF_PROCESSORS={}\0", crate::computer::short(), crate::interrupts::core_count());
@@ -853,6 +853,8 @@ pub fn test() {
     assert!(open(r"C:\Benutzer\Nutzer", &mia) == Err(Status::ACCESS_DENIED) && open(PLACE, &Token::system()).is_err(), "Konten sind lesbar");
     assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia, true).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     assert!([&user.token(), &user.token().elevated(), &mia, &Token::system()].map(elevation_type) == [3, 2, 1, 1], "Art der Erhöhung falsch");
+    // Git Bash leaves pseudo consoles alone
+    assert!(fat::number_value(r"C:\Benutzer\Mia\Registry\Console\=ForceV2") == Some(0));
     // Eigene Variablen: Der ganze PC zuerst, dann der Benutzer. Mit allen Rechten zählt nur, was ein Administrator bestimmt hat.
     let line = |name: &str, value: &str| (String::from(name), String::from(value));
     let more = [Vec::from([line("Path", r"%SystemRoot%\System32\;C:\Werkzeug"), line("SPRACHE", "de")]), Vec::from([line("path", r"%USERPROFILE%\bin;c:\werkzeug\"), line("sprache", "en"),

@@ -99,6 +99,13 @@ Pakete (MSIX) installiert nur der Kernel, siehe `os/kernel/src/packages.rs`. Ein
 - `paketdienst.exe` liest das Archiv, nicht der Kernel. Es darf nicht ins Netz und führt nichts aus dem Paket aus.
 - Der Kernel zeigt eine Karte mit Hersteller und Rechten. Nach dem Ja installiert er nur ein Paket mit genau dieser Unterschrift. Wer die Datei inzwischen tauscht, erreicht nichts.
 - In `C:\Programme\WindowsApps` schreibt nur das System, auch kein Administrator.
+- Unterschriften aus dem Microsoft Store gelten. In ihren Zertifikaten steht eine eigene Liste der erlaubten Zwecke (1.3.6.1.4.1.311.21.10). `zert` liest sie streng: Ein Zertifikat darf nur, was beide Listen erlauben, und eine beschädigte oder doppelte Liste macht es ungültig.
+- Als Hersteller steht in solchen Zertifikaten nur eine Nummer. Die Karte zeigt dann den Namen aus dem Manifest, und daneben, dass Microsoft ihn bestätigt.
+- Namen für die Konsole liegen in `C:\Programme\WindowsApps\Namen`. Der Ordner steht als letzter in `Path`, ein Paket kann also keinen Befehl des Systems ersetzen.
+
+## Programmen neuen Code verbieten
+
+Ein Programm kann sich selbst verbieten, Code zu erzeugen (`ProcessDynamicCodePolicy`). Erlaubt es dabei Ausnahmen, darf ein Thread sich mit `ThreadDynamicCodePolicy` selbst ausnehmen, sonst keiner.
 
 Für `.msi` gibt es keinen eigenen Dienst. `msiexec.exe` installiert selbst (`os/windows/msi`, die Regeln stehen in `os/msi`), mit den Rechten dessen, der es startet.
 

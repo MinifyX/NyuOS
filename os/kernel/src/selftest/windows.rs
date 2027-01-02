@@ -214,9 +214,18 @@ pub fn foreign_more() {
     run("pruefung", "json", 0);
     run("pruefung", "gehalten", 0);
     run("pruefung", "paketliste", 0);
+    let clean = crate::shell::pins::prepare_app();
+    run("pruefung", "angeheftet", 0);
+    clean();
     run("pruefung", "schreibweise", 0);
     run("pruefung", "menuetasten", 0);
     run("pruefung", "tiefe", 0);
+    run("pruefung", "stat", 0);
+    run("pruefung", "richtlinien", 0);
+    run("pruefung", "lebenszeichen", 0);
+    run("pruefung", "abbrechen", 0);
+    run("pruefung", "platzhalter", 0);
+    run("pruefung", "pseudokonsole", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
@@ -229,6 +238,8 @@ pub fn foreign_more() {
 pub fn sound() {
     super::programs::expect("ton", Status::SUCCESS);
     run("pruefung", "ton", 0);
+    // Only here is there a microphone to set and something to play the sample on.
+    run("Einstellungen", "/mikrofonklang pruefen", 0);
     println!("Test Ton: OK");
 }
 /// Pakete des Windows Installers
@@ -493,16 +504,20 @@ fn renamed() {
 
 /// Getippt, während das Programm noch das Feld wechselt
 fn quick() {
+    type_into("schnell", 24, || crate::desktop::rights::test_keys(&[(0x41, 'a'), (0x42, 'b'), (0x43, 'c')]));
+    type_into("seiten", 25, crate::desktop::rights::test_sides);
+}
+fn type_into(mode: &str, wanted: u32, press: impl Fn()) {
     let file = open(r"C:\Programme\pruefung.exe").unwrap();
-    let process = Process::start("pruefung", &file, "schnell", Token::user()).ok().unwrap();
+    let process = Process::start("pruefung", &file, mode, Token::user()).ok().unwrap();
     let end = soon(10_000);
     while crate::desktop::front() != Some(process.id) {
-        assert!(process.status() == Status::PENDING && time::now() < end, "schnell: kein Fenster, {:x}", process.status().0);
+        assert!(process.status() == Status::PENDING && time::now() < end, "{mode}: kein Fenster, {:x}", process.status().0);
         scheduler::sleep_until(soon(2));
     }
     scheduler::sleep_until(soon(200));
-    crate::desktop::rights::test_keys(&[(0x41, 'a'), (0x42, 'b'), (0x43, 'c')]);
-    assert!(process.finished.wait(soon(5_000)) && process.status() == Status(24), "schnell: {:x}", process.status().0);
+    press();
+    assert!(process.finished.wait(soon(5_000)) && process.status() == Status(wanted), "{mode}: {:x}", process.status().0);
 }
 
 /// Der PC soll ausgehen: Wer die Frage kennt, endet danach. Wer ablehnt, bleibt. Sonst kommt das gewöhnliche Schließen.
@@ -943,6 +958,7 @@ fn editor() {
     crate::desktop::STARTING.store(true, Relaxed);
     run("Einstellungen", "/editor pruefen", 0);
     run("Einstellungen", "/einrichten pruefen", 0);
+    run("Einstellungen", "/mikrofonklang pruefen", 0);
     crate::desktop::STARTING.store(false, Relaxed);
     println!("Test Editor allein: OK");
     let reg = |line: &str| assert!(start(r"C:\Windows\System32\reg.exe", &format!(r"{line} /f")) == Status::SUCCESS, "{line}");
@@ -1095,9 +1111,10 @@ pub fn files() {
     open_and_close("Fotos", &photos, &["", "\"C:\\gibt es nicht.jpg\""]);
     println!("Test Dateien: OK");
 }
-/// The second half in a VM of its own: previews, the window of "Dateien" and the Admin Center
+/// The second half in a VM of its own: previews, archives of other programs, the window of "Dateien" and the Admin Center
 pub fn files_more() {
     run("pruefung", "dateivorschau", 0);
+    run("pruefung", "dateiarchive", 0);
     manager();
     let center = open(r"C:\Programme\Admin Center.exe").unwrap();
     open_and_close("Admin Center", &center, &["", "/dienste", "/ereignisse", "/ereignisse sicherheit", "/benutzer", "/geräte", "/firewall", "wf.msc", "/aufgaben", "taskschd.msc", "/automationen", "/variablen", "/hosts", "services.msc", "devmgmt.msc"]);

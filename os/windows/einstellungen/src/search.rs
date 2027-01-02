@@ -25,7 +25,7 @@ pub fn center(address: &str) -> Option<&'static str> {
 }
 
 /// Name, andere Wörter dafür, Bereich
-pub const TOPICS: [(&str, &str, usize); 102] = [
+pub const TOPICS: [(&str, &str, usize); 103] = [
     ("Tastatur", "keyboard tasten usb eingabe ausprobieren", KEYS),
     ("Tastaturlayout", "belegung sprache deutsch englisch französisch spanisch italienisch polnisch schweiz qwertz qwerty azerty dvorak umlaute wechseln", KEYS),
     ("Tastenkürzel", "tastenkombination shortcut hotkey starttaste strg alt umlegen belegen ändern kürzel", KEYMAP),
@@ -119,6 +119,7 @@ pub const TOPICS: [(&str, &str, usize); 102] = [
     ("Profilbild", "bild konto avatar foto vorlage ausschnitt benutzerbild anfangsbuchstabe", ACCOUNT),
     ("Kanäle", "ton audio sound mixer lautstärke spiel gespräch musik system programme", SOUND),
     ("Mikrofon", "ton audio aufnehmen aufnahme zuhören mithören erlauben programme datenschutz micro headset", MICROPHONE),
+    ("Klang vom Mikrofon", "equalizer eq bass höhen stimme dumpf dröhnen zischen radio podcast headset vorlage probe aufnehmen", SOUND),
     ("Klänge", "ton sound töne signalton piepen schema hinweis meldung aus still stumm windows systemklänge anhören", TONES),
     ("Startton", "klang sound einschalten hochfahren perlen auftauchen musik", TONES),
     ("Alle gleich laut", "ton audio gespräch stimmen kompressor discord teams anruf leise laut", SOUND),

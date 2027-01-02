@@ -143,6 +143,15 @@ impl Call<'_> {
             }
             FILE_INTERNAL_INFORMATION => data.extend(file.number().to_le_bytes()),
             FILE_POSITION_INFORMATION => data.extend(file.position.lock().to_le_bytes()),
+            FILE_MODE_INFORMATION => data.extend(file.mode.to_le_bytes()),
+            FILE_ALL_INFORMATION => {
+                may(FILE_READ_ATTRIBUTES)?;
+                let info = file.info()?;
+                let position = *file.position.lock();
+                let parts = all_of(info.times, info.attributes, [info.allocated, info.size], [file.is_deleted(), file.is_directory()], [file.number(), granted.into(), position, file.mode.into()]);
+                parts.iter().for_each(|part| data.extend(part.to_le_bytes()));
+                text = Some(file.local_path());
+            }
             FILE_NAME_INFORMATION => text = Some(file.local_path()),
             // Statt eines Laufwerks. Dahinter gehört der Name von oben.
             FILE_VOLUME_NAME_INFORMATION => text = Some(r"\??\UNC".encode_utf16().collect()),
@@ -152,7 +161,7 @@ impl Call<'_> {
         if let Some(text) = text {
             data.extend((2 * text.len() as u32).to_le_bytes());
             data.extend(text.iter().flat_map(|unit| unit.to_le_bytes()));
-            if length >= 8 && (length as usize) < data.len() {
+            if length >= if class == FILE_ALL_INFORMATION { 104 } else { 8 } && (length as usize) < data.len() {
                 // Der Anfang steht trotzdem da, und wie lang es ganz wäre.
                 data.truncate(length as usize & !1);
                 status = Status::BUFFER_OVERFLOW;
@@ -223,6 +232,10 @@ impl Call<'_> {
             FILE_FS_SIZE_INFORMATION => {
                 let (all, free, sectors, bytes) = file.space()?;
                 [all, free, u64::from(sectors) | u64::from(bytes) << 32].iter().for_each(|part| data.extend(part.to_le_bytes()));
+            }
+            FILE_FS_FULL_SIZE_INFORMATION => {
+                let (all, free, sectors, bytes) = file.space()?;
+                [all, free, free, u64::from(sectors) | u64::from(bytes) << 32].iter().for_each(|part| data.extend(part.to_le_bytes()));
             }
             FILE_FS_VOLUME_INFORMATION => {
                 let (serial, mut label) = file.label()?;

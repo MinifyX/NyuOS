@@ -3,7 +3,7 @@
 //!
 //! Aufnehmen darf jedes Programm sofort, es hört nur nichts als Stille, bis jemand auf der Karte Ja sagt. So hängt keines, während die
 //! Frage offen ist. Eine Antwort gilt für eine Datei mit genau diesem Inhalt. Greift ein anderes Programm in eines ein, brauchen beide ein Ja.
-use crate::{accounts, desktop::rights::{self as card, Card, Choice}, fat, firewall, println, process::Process, scheduler::{self, Event, Mutex, FOREVER, NORMAL}};
+use crate::{accounts, desktop::rights::{self as card, Card, Choice}, fat, firewall, println, process::Process, sound::ear, scheduler::{self, Event, Mutex, FOREVER, NORMAL}};
 use alloc::{format, string::String, sync::{Arc, Weak}, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use nt::{hearing::*, Status};
@@ -239,9 +239,20 @@ fn question(path: &str, hash: &[u8; 32], user: u32, wished: bool, into: Option<&
 pub fn list(user: u32) -> String {
     with_rules(|rules| rules.iter().filter(|rule| rule.user == user).map(|rule| format!("{}|{}\n", u32::from(rule.yes), rule.path)).collect()).unwrap_or_default()
 }
+/// For the settings: the microphone in use and how its sound is changed for whoever sits at this desktop
+pub fn sound(caller: &Process) -> Result<String, Status> {
+    if !firewall::is_settings(caller) {
+        return Err(Status::ACCESS_DENIED);
+    }
+    let (name, set) = ear::tuned(caller.program.seat).ok_or(Status::NO_SUCH_DEVICE)?;
+    Ok(format!("{name}\n{}", set.write()))
+}
 /// Ändert eine Antwort, das dürfen nur die Einstellungen. Ein Nein gilt sofort, ein Ja erst nach der Karte: Die Einstellungen könnte auch ein Programm bedienen.
 pub fn change(caller: &Process, action: u32, path: &str) -> Result<(), Status> {
     let user = caller.token.user.account_id().filter(|_| firewall::is_settings(caller)).ok_or(Status::ACCESS_DENIED)?;
+    if action == HEAR_TUNE {
+        return ear::tune(caller.program.seat, klang::mic::Settings::read(path).ok_or(Status::INVALID_PARAMETER)?);
+    }
     let old = with_rules(|rules| rules.iter().find(|rule| rule.is_about(user, path)).cloned())?.ok_or(Status::OBJECT_NAME_NOT_FOUND)?;
     let saved = match action {
         HEAR_YES => match question(&old.path, &old.hash, user, true, None, || accounts::current().id == user) {

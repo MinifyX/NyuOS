@@ -61,6 +61,11 @@ pub unsafe extern "system" fn PathFindFileNameW(path: *const u16) -> *const u16 
     path.wrapping_add(file_name(text_of(path)))
 }
 #[bridge::export]
+pub unsafe extern "system" fn PathFindFileNameA(path: *const u8) -> *const u8 {
+    let wide: alloc::vec::Vec<u16> = if path.is_null() { alloc::vec::Vec::new() } else { base::text::slice(path).iter().map(|&byte| byte.into()).collect() };
+    path.wrapping_add(file_name(&wide))
+}
+#[bridge::export]
 pub unsafe extern "system" fn PathFindExtensionW(path: *const u16) -> *const u16 {
     path.wrapping_add(extension(text_of(path)))
 }

@@ -4,7 +4,7 @@
 //! Ein Prozess hat einen eigenen Adressraum, eigene Handles und ein Token. Beendet wird
 //! ein Thread immer nur an einer Stelle: kurz bevor er vom Kernel ins Programm
 //! zurückkehren würde. Dort hält er garantiert keine Sperren mehr.
-use crate::{accounts, agents, cpu, registers, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space, GRANULARITY},
+use crate::{accounts, agents, cpu, registers, rules::{self, Rules}, desktop, events, station::{self, Chosen, Desk, Place}, fat, firewall, services, input, job, pseudo, inspect::{Traffic, Usage}, interrupts::{self, Frame, BREAKPOINT, FAST_FAIL, PAGE_FAULT}, memory::{frames, paging::Rights, shared, space::{Roots, Space, GRANULARITY},
     user, PAGE}, network, object::{Handles, Mutant, Object}, pe, pipe,
     scheduler::{self, Event, Mutex, REALTIME}, security::{self, Descriptor, Sid, Token}, shield, sync::{self, SpinLock}, time::SystemTime, trace::{self, Link}};
 use alloc::{boxed::Box, collections::BTreeSet, format, string::{String, ToString}, sync::Arc, vec::Vec};
@@ -208,6 +208,8 @@ pub struct Process {
     pub runtime: AtomicU64,
     /// Kümmert er sich selbst um Strg+C, und wie oft kam es schon?
     minds_break: AtomicBool,
+    /// Ended, and its tab knows.
+    pub left: AtomicBool,
     /// Wie es die Konsole eingestellt hat, Eingabe und Ausgabe, siehe `nt::console`
     pub console: [AtomicU32; 2],
     pub member: Mutex<job::Member>,
@@ -281,6 +283,8 @@ pub struct Thread {
     pub acting: Mutex<Option<Arc<Token>>>,
     /// Priorität, zu der er aus dem Hintergrund zurückkehrt. 0: Er ist nicht darin.
     pub resting: AtomicU32,
+    /// It asked to make code although its process must not, see `rules::CODE_BY_THREAD`.
+    pub makes_code: AtomicBool,
     ending: AtomicBool,
     status: AtomicU32,
     pub finished: Event,
@@ -374,6 +378,10 @@ fn terminate_where(member: impl Fn(&Arc<Thread>) -> bool, status: Status) {
 /// Der Benutzer beendet ein Programm, das nicht mehr reagiert.
 pub fn terminate_one(id: u32, status: Status) {
     terminate_where(|thread| thread.process.id == id, status);
+}
+/// Ends every program in this tab.
+pub fn terminate_tab(tab: u32, status: Status) {
+    terminate_where(|thread| thread.process.tab() == Some(tab), status);
 }
 /// Strg+C: Wer sich selbst darum kümmert, erfährt davon, alle anderen dieser Gruppe enden.
 pub fn interrupt_session(session: u64) {
@@ -642,6 +650,7 @@ impl Process {
             stack: StackSize { reserve: image.stack, commit: image.stack_commit },
             runtime: AtomicU64::new(0),
             minds_break: AtomicBool::new(false),
+            left: AtomicBool::new(false),
             has_windows,
             stopped: AtomicBool::new(false),
             guard: SpinLock::new(None),
@@ -786,6 +795,7 @@ impl Process {
             mutants: Mutex::new(Vec::new()),
             acting: Mutex::new(None),
             resting: AtomicU32::new(0),
+            makes_code: AtomicBool::new(false),
             ending: AtomicBool::new(false),
             status: AtomicU32::new(Status::PENDING.0),
             finished: Event::new(true),
@@ -873,6 +883,7 @@ impl Process {
         desktop::mode::ended(self.id);
         input::gone(self);
         desktop::escape::ended(self);
+        pseudo::left(self);
         let place = self.place.lock().take();
         drop(place);
         let space = self.space.lock().take();
@@ -1001,6 +1012,11 @@ impl Process {
 }
 
 impl Thread {
+    /// May it make memory executable that is not from a library?
+    pub fn may_make_code(&self) -> bool {
+        use crate::rules::{CODE, CODE_BY_THREAD};
+        !self.process.rules.has(CODE) || self.process.rules.has(CODE_BY_THREAD) && self.makes_code.load(Relaxed)
+    }
     /// Der TEB, den 32-Bit-Code über `fs` erreicht
     pub fn block_32(&self) -> Option<u32> {
         self.process.block_32.map(|_| (self.block + BLOCK_32) as u32)
@@ -1312,7 +1328,7 @@ pub fn turn(address: u64, instruction: u64, write: bool) -> bool {
     let thread = current();
     let process = &thread.process;
     // Mit der Regel „kein neuer Code“ wird nichts mehr ausführbar, was einmal beschreibbar war.
-    if if write { address / PAGE == instruction / PAGE } else { process.rules.has(crate::rules::CODE) } {
+    if if write { address / PAGE == instruction / PAGE } else { !thread.may_make_code() } {
         return false;
     }
     let mut space = process.space.lock();

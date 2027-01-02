@@ -58,6 +58,7 @@ extern "system" {
     fn AppendMenuW(menu: u64, flags: u32, number: u64, text: *const u16) -> i32;
     fn TrackPopupMenu(menu: u64, flags: u32, x: i32, y: i32, reserved: i32, window: u64, area: *const Rect) -> i32;
     fn DestroyMenu(menu: u64) -> i32;
+    fn GetWindowTextLengthW(window: u64) -> i32;
     fn NyuSetMenuLook(menu: u64, tiles: u32) -> i32;
     fn ClientToScreen(window: u64, point: *mut grafik::Point) -> i32;
     fn MonitorFromPoint(point: grafik::Point, otherwise: u32) -> u64;
@@ -83,6 +84,14 @@ const FIND: usize = 0;
 const ADDRESS: usize = 1;
 const RENAME: usize = 2;
 const COMMAND: usize = 3;
+/// Password of an archive
+const SECRET: usize = 4;
+/// Name of a new archive, and its password once more. The password itself goes into `SECRET`.
+const PACK_NAME: usize = 5;
+const PACK_AGAIN: usize = 6;
+const FIELD_COUNT: usize = 7;
+/// These stand on a card, on the desktop too.
+const ON_CARD: [(usize, Action); 3] = [(SECRET, Action::Secret), (PACK_NAME, Action::PackName), (PACK_AGAIN, Action::PackAgain)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
@@ -217,6 +226,21 @@ pub enum Action {
     /// Antwort auf die Frage nach gleichen Namen, `All` gilt für alle weiteren
     Answer(usize),
     All,
+    /// The question for a password: the field, show what stands in it, keep it for the next archives, and the two buttons
+    Secret,
+    ShowSecret,
+    KeepSecret,
+    Unlock,
+    LeaveLocked,
+    /// Opens the card for a new archive, and what can be pressed on it
+    PackWith,
+    PackName,
+    PackAgain,
+    PackSeven(bool),
+    PackLocked,
+    PackNames,
+    PackGo,
+    PackLeave,
     Close,
     Again,
     Admin,
@@ -240,8 +264,32 @@ pub enum Drag {
 }
 pub enum Overlay {
     Question,
+    Locked,
+    Packing,
     Report,
     Commands,
+}
+/// A new archive before it starts
+pub struct Packing {
+    from: Vec<Path>,
+    folder: Path,
+    seven: bool,
+    locked: bool,
+    /// Hide the names too, only 7z can do that.
+    names: bool,
+    /// Can it be called like that?
+    fits: bool,
+    /// How good the password is
+    note: &'static str,
+    /// No umlauts or other signs in it, which every program reads the same way
+    plain: bool,
+    /// Both are the same.
+    same: bool,
+}
+impl Packing {
+    fn ready(&self, typed: bool) -> bool {
+        self.fits && (!self.locked || typed && self.same)
+    }
 }
 pub struct Report {
     failed: Vec<(Path, u32)>,
@@ -266,7 +314,7 @@ pub struct App {
     offers: menu::Offers,
     side: Vec<tree::Side>,
     tree: tree::Tree,
-    fields: [u64; 4],
+    fields: [u64; FIELD_COUNT],
     /// Statt der Pfadleiste steht das Feld zum Tippen da.
     address: bool,
     renaming: Option<Path>,
@@ -294,6 +342,11 @@ pub struct App {
     unfolded: bool,
     pass: job::Pass,
     all: bool,
+    /// For the question for a password: is something in the field, can it be read, and does it stay for the next archives?
+    secret: (bool, bool, bool),
+    packing: Option<Packing>,
+    /// The last archive whose name was chosen on the card
+    named: Option<Path>,
     report: Option<Report>,
     notice: Option<String>,
     free: Option<(u64, u64)>,
@@ -348,6 +401,10 @@ impl App {
     fn overlay(&self) -> Option<Overlay> {
         if self.job.as_ref().is_some_and(|job| job.question.is_some()) {
             Some(Overlay::Question)
+        } else if self.job.as_ref().is_some_and(|job| job.locked.is_some()) {
+            Some(Overlay::Locked)
+        } else if self.packing.is_some() {
+            Some(Overlay::Packing)
         } else if self.report.is_some() {
             Some(Overlay::Report)
         } else {
@@ -373,7 +430,9 @@ impl App {
         let over = self.overlay().is_some();
         let command = App::commands_area(client);
         let places = [(!over).then(|| inner(find)), (self.address && !over).then(|| inner(path)), self.rename_place(client).filter(|_| !over),
-            matches!(self.overlay(), Some(Overlay::Commands)).then(|| Rect { left: command.left + 24, right: command.right - 24, top: command.top + 21, bottom: command.top + 43 })];
+            matches!(self.overlay(), Some(Overlay::Commands)).then(|| Rect { left: command.left + 24, right: command.right - 24, top: command.top + 21, bottom: command.top + 43 }),
+            None, None, None];
+        let places: [Option<Rect>; FIELD_COUNT] = core::array::from_fn(|at| places[at].or_else(|| self.card_place(client, at)));
         for (field, place) in self.fields.into_iter().zip(places) {
             let area = place.unwrap_or_default();
             if place.is_none() && GetFocus() == field {
@@ -442,6 +501,10 @@ unsafe fn update(window: u64) {
         app.tree.scroll = app.tree.scroll.clamp(0, (height - side.height()).max(0));
     }
     app.maximized = style(window) & 0x0100_0000 != 0;
+    // The card for the password closes by itself, then the keys belong to the list again.
+    if app.overlay().is_none() && matches!(app.focus, Action::Secret | Action::ShowSecret | Action::KeepSecret | Action::Unlock | Action::LeaveLocked) {
+        app.focus = Action::Space(app.tab().active);
+    }
     let (strip, seen) = (app.strip(client), (app.tab, app.tabs.len(), client.right));
     app.tab_scroll = if app.tabs_seen == seen { strip.scroll } else { strip.revealed() };
     app.tabs_seen = seen;
@@ -476,8 +539,10 @@ unsafe fn tick(window: u64) {
 }
 unsafe fn ticked(window: u64) {
     let Some(app) = app(window) else { return };
+    let asked = app.job.as_ref().and_then(jobs::State::locked);
     let had = (app.job.is_some(), app.job.as_ref().is_some_and(|job| job.question.is_some()));
     app.job = jobs::state();
+    let asks = app.job.as_ref().and_then(jobs::State::locked);
     let has = (app.job.is_some(), app.job.as_ref().is_some_and(|job| job.question.is_some()));
     if had.0 != has.0 || app.desk.is_some() {
         tick(window);
@@ -536,6 +601,67 @@ unsafe fn ticked(window: u64) {
     if had.0 || has.0 {
         update(window);
         shine(window);
+    }
+    if asks.is_some() && asks != asked {
+        ask_secret(window);
+    }
+}
+/// A new question for a password: the field is empty and has the keyboard.
+unsafe fn ask_secret(window: u64) {
+    let Some(app) = app(window) else { return };
+    let field = app.fields[SECRET];
+    if let Some(locked) = app.job.as_ref().and_then(|job| job.locked.as_ref()).filter(|locked| !locked.wrong) {
+        app.secret = (false, false, app.secret.2 && !locked.next.is_empty());
+        // EM_SETPASSWORDCHAR
+        SendMessageW(field, 0xcc, 0x2022, 0);
+    }
+    SetWindowTextW(field, wide("").as_ptr());
+    let Some(app) = self::app(window) else { return };
+    (app.focus, app.keys, app.secret.0) = (Action::Secret, true, false);
+    SetFocus(field);
+    update(window);
+}
+/// Something changed in the fields for a new archive.
+unsafe fn pack_told(window: u64) {
+    let Some(app) = app(window) else { return };
+    let Some(packing) = &mut app.packing else { return };
+    let name = String::from_utf16_lossy(&window_text(app.fields[PACK_NAME]));
+    packing.fits = check(name.trim()).is_ok();
+    let (one, two) = (connect::typed_secret(app.fields[SECRET]), connect::typed_secret(app.fields[PACK_AGAIN]));
+    packing.note = ordner::archive::pack::strength(core::str::from_utf8(&one).unwrap_or(""));
+    packing.plain = one.is_ascii();
+    packing.same = krypto::same(&one, &two);
+}
+/// Nothing of a password stays in the fields.
+unsafe fn clear_secrets(window: u64) {
+    let Some(app) = app(window) else { return };
+    for field in [app.fields[SECRET], app.fields[PACK_AGAIN]] {
+        SetWindowTextW(field, wide("").as_ptr());
+    }
+}
+/// Is this one of the fields on a card?
+fn on_card(number: u64) -> bool {
+    ON_CARD.iter().any(|one| one.0 as u64 + 10 == number & 0xffff)
+}
+/// Messages from the field for the password, in the window as well as on the card of the desktop
+unsafe fn secret_told(window: u64, which: u64, what: u64) {
+    let Some(app) = app(window) else { return };
+    let Some(own) = ON_CARD.iter().find(|one| one.0 as u64 + 10 == which & 0xffff).map(|one| one.1) else { return };
+    match what {
+        // EN_CHANGE
+        0x300 => {
+            let full = GetWindowTextLengthW(app.fields[SECRET]) > 0;
+            if core::mem::replace(&mut app.secret.0, full) != full || app.packing.is_some() {
+                pack_told(window);
+                update(window);
+            }
+        }
+        // EN_SETFOCUS
+        0x100 if app.focus != own => {
+            app.focus = own;
+            update(window);
+        }
+        _ => {}
     }
 }
 /// Hat jemand Bewegungen ausgeschaltet?
@@ -1097,7 +1223,10 @@ unsafe fn overlay_key(window: u64, code: u32) {
     let items: Vec<Action> = if app.desk.is_some() { app.card_view(client, 0) } else { app.view(client, 0) }.items.into_iter().rev().map(|item| item.1).filter(|&action| !matches!(action, Action::Nothing | Action::Caption(_))).collect();
     let question = matches!(app.overlay(), Some(Overlay::Question));
     match code {
-        0x1b => act(window, if question { Action::Answer(3) } else { Action::Close }),
+        0x1b => act(window, if question { Action::Answer(3) } else if matches!(app.overlay(), Some(Overlay::Locked)) { Action::LeaveLocked } else if matches!(app.overlay(), Some(Overlay::Packing)) { Action::PackLeave } else { Action::Close }),
+        // Space is for the boxes, Enter goes on.
+        0x0d if app.focus == Action::KeepSecret => act(window, Action::Unlock),
+        0x0d if matches!(app.focus, Action::PackSeven(_) | Action::PackLocked | Action::PackNames) => act(window, Action::PackGo),
         0x0d | 0x20 => {
             let action = app.focus;
             if items.contains(&action) {
@@ -1112,6 +1241,10 @@ unsafe fn overlay_key(window: u64, code: u32) {
             let at = items.iter().position(|&one| one == app.focus).unwrap_or(0);
             let back = code == 0x25 || code == 0x09 && GetKeyState(0x10) < 0;
             (app.keys, app.focus) = (true, items[(at + if back { items.len() - 1 } else { 1 }) % items.len()]);
+            if matches!(app.overlay(), Some(Overlay::Locked | Overlay::Packing)) {
+                let field = ON_CARD.iter().find(|one| one.1 == app.focus).map(|one| app.fields[one.0]);
+                SetFocus(field.unwrap_or(app.desk.as_ref().map_or(window, |desk| desk.card)));
+            }
             update(window);
         }
         _ => {}
@@ -1134,6 +1267,20 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
             update(window);
         }
         (RENAME, _) => return false,
+        (SECRET | PACK_NAME | PACK_AGAIN, 0x0d) => act(window, if matches!(app.overlay(), Some(Overlay::Locked)) { Action::Unlock } else { Action::PackGo }),
+        (SECRET | PACK_NAME | PACK_AGAIN, 0x1b | 0x09) => {
+            if let Some(one) = ON_CARD.iter().find(|one| one.0 == which) {
+                app.focus = one.1;
+            }
+            overlay_key(window, code);
+        }
+        (SECRET | PACK_NAME | PACK_AGAIN, _) => {
+            // Caps Lock changes what stands below.
+            if code == 0x14 {
+                update(window);
+            }
+            return false;
+        }
         (ADDRESS, 0x0d) => {
             let line = String::from_utf16_lossy(&window_text(field));
             app.address = false;
@@ -1179,6 +1326,23 @@ unsafe fn field_key(window: u64, field: u64, code: u32) -> bool {
     }
     true
 }
+/// A field on a card, hidden at first
+unsafe fn card_field(window: u64, which: usize) -> u64 {
+    let (secret, hint) = match which {
+        PACK_NAME => (false, "Name des Archivs"),
+        PACK_AGAIN => (true, "Noch einmal"),
+        _ => (true, "Kennwort"),
+    };
+    // WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, ES_AUTOHSCROLL, ES_PASSWORD
+    let field = CreateWindowExW(0, wide("EDIT").as_ptr(), null(), 0x4401_0080 | if secret { 0x20 } else { 0 }, 0, 0, 10, 10, window, 10 + which as u64, 0, 0);
+    SendMessageW(field, 0x30, GetStockObject(17), 0);
+    SendMessageW(field, 0xc5, if secret { 300 } else { 200 }, 0);
+    if secret {
+        SendMessageW(field, 0xcc, 0x2022, 0);
+    }
+    SendMessageW(field, 0x1501, 1, wide(hint).as_ptr() as i64);
+    field
+}
 unsafe fn create(window: u64) {
     // Der Schreibtisch legt sich sein einziges Feld selbst an, WS_CAPTION hat er nicht.
     let desk = style(window) & 0xc0_0000 == 0;
@@ -1189,7 +1353,7 @@ unsafe fn create(window: u64) {
         SendMessageW(field, 0xc5, if number == FIND || number == COMMAND { 100 } else { 1000 }, 0);
         field
     };
-    let fields = if desk { [0; 4] } else { [field(FIND), field(ADDRESS), field(RENAME), field(COMMAND)] };
+    let fields = if desk { [0; FIELD_COUNT] } else { [field(FIND), field(ADDRESS), field(RENAME), field(COMMAND), card_field(window, SECRET), card_field(window, PACK_NAME), card_field(window, PACK_AGAIN)] };
     SendMessageW(fields[FIND], 0x1501, 1, wide("Suchen, auch #Tag").as_ptr() as i64);
     SendMessageW(fields[COMMAND], 0x1501, 1, wide("Befehl suchen").as_ptr() as i64);
     SetWindowLongPtrW(window, -21, Box::into_raw(Box::new(App::new(fields))) as i64);
@@ -1197,12 +1361,12 @@ unsafe fn create(window: u64) {
     tick(window);
 }
 impl App {
-    unsafe fn new(fields: [u64; 4]) -> App {
+    unsafe fn new(fields: [u64; FIELD_COUNT]) -> App {
         let on = |name: &str| store::number(KEY, name) == Some(1);
         App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, shift: Default::default(), tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
         rename_next: false, commands: false, query: String::new(), asks: Default::default(), tags: Default::default(), tags_state: None, chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
-        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, report: None, notice: None, free: None, drag: Drag::None,
+        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, secret: Default::default(), packing: None, named: None, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
     }
@@ -1356,6 +1520,7 @@ unsafe extern "system" fn proc(window: u64, message: u32, first: u64, second: i6
         0x1a | 0x7e => update(window),
         0xf => paint(window),
         0x14 => return 1,
+        0x111 if on_card(first) => secret_told(window, first, first >> 16),
         // WM_COMMAND: In einem Feld steht etwas anderes.
         0x111 if first >> 16 == 0x300 => {
             let Some(app) = app(window) else { return 0 };

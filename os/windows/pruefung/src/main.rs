@@ -107,6 +107,10 @@ mod level;
 mod typing;
 mod arrays;
 mod shapes;
+mod scripts;
+mod coined;
+mod vacant;
+mod wholes;
 mod convert;
 #[allow(clashing_extern_declarations)]
 mod curves;
@@ -119,6 +123,9 @@ mod automation;
 mod basis;
 mod gaps;
 mod honest;
+mod helpers;
+mod kernel_mode;
+mod vulkan;
 mod crowd;
 mod linger;
 mod updater;
@@ -162,6 +169,12 @@ mod facts;
 mod keyrights;
 mod mnemonic;
 mod depth;
+mod holders;
+mod whole;
+mod policy;
+mod alive;
+mod called_off;
+mod shown;
 mod modes;
 mod places;
 mod scale;
@@ -324,6 +337,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if mode == "erben-kind" {
         return heirs::child();
+    }
+    if mode == "pseudokonsole-liest" {
+        return shown::child();
     }
     if mode.starts_with("token-") {
         return tokens::child(mode);
@@ -511,6 +527,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&owned::run(), include_str!("owned.txt"));
             same(&ground::run(), include_str!("ground.txt"));
             same(&honest::run(), include_str!("honest.txt"));
+            same(&kernel_mode::run(), include_str!("kernel_mode.txt"));
+            same(&vulkan::run(), include_str!("vulkan.txt"));
+            vulkan::driver();
+            helpers::run();
             same(&rarer::run(), include_str!("rarer.txt"));
             same(&native::run(), include_str!("native.txt"));
             same(&reach::run(), include_str!("reach.txt"));
@@ -649,6 +669,30 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&depth::run(), include_str!("depth.txt"));
             say!("Stapel: OK");
         }
+        "abbrechen" => {
+            same(&called_off::run(), include_str!("called_off.txt"));
+            say!("Abbrechen: OK");
+        }
+        "lebenszeichen" => {
+            same(&alive::run(), include_str!("alive.txt"));
+            say!("Lebenszeichen: OK");
+        }
+        "richtlinien" => {
+            same(&policy::run(), include_str!("policy.txt"));
+            say!("Richtlinien: OK");
+        }
+        "stat" => {
+            same(&whole::run(), include_str!("whole.txt"));
+            say!("Alles zur Datei: OK");
+        }
+        "platzhalter" => {
+            same(&holders::run(), include_str!("holders.txt"));
+            say!("Platzhalter: OK");
+        }
+        "pseudokonsole" => {
+            same(&shown::run(), include_str!("shown.txt"));
+            say!("Pseudokonsole: OK");
+        }
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));
             say!("COM ohne Anmeldung: OK");
@@ -656,6 +700,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "paketliste" => {
             same(&winrt::parcels(), include_str!("winrt/parcels.txt"));
             say!("Pakete suchen: OK");
+        }
+        "angeheftet" => {
+            same(&winrt::pinned(), include_str!("winrt/pinned.txt"));
+            say!("Anheften: OK");
         }
         "signaturen" => {
             signaturen::tests::run();
@@ -701,6 +749,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
         "dateivorschau" => manager::previews(),
+        "dateiarchive" => manager::foreign_archives(),
         "freigaben" => shares::run(),
         "freigaben-still" => shares::silent(),
         "firmware" => {
@@ -717,6 +766,8 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "leitungen" => pipes::run(),
         "ton" => sound::run(),
         "leitung-haengt" => return pipes::hang(),
+        "leitung-gemeinsam" => return pipes::shared(),
+        "leitung-halb" => return pipes::halved(),
         "leitung-gruss" => {
             say!("Gruss aus dem Kind");
             return 0;
@@ -755,6 +806,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "gross" => large::run(),
         "ende-ja" => ending::run(1),
         "schnell" => ending::quick(),
+        "seiten" => ending::sides(),
         "ende-sperre" => ending::while_waking(),
         "ende-nein" => ending::run(0),
         "ende-offen" => ending::run(2),
@@ -784,6 +836,10 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&convert::run(), include_str!("convert.txt"));
             same(&shapes::run(), include_str!("shapes.txt"));
             same(&joins::run(), include_str!("joins.txt"));
+            same(&scripts::run(), include_str!("scripts.txt"));
+            same(&coined::run(), include_str!("coined.txt"));
+            same(&vacant::run(), include_str!("vacant.txt"));
+            same(&wholes::run(), include_str!("wholes.txt"));
             same(&cabs::run(), include_str!("cabs.txt"));
             same(&facts::run(), &narrow(include_str!("facts.txt"), &[(r"Windows\\System32\\", r"Windows\\SysWOW64\\")]));
             same(&keyrights::run(), include_str!("keyrights.txt"));
@@ -1041,6 +1097,8 @@ unsafe fn texts() {
     // Notepad++ sucht so den Dunkelmodus, den es hier nicht gibt. Eine andere Funktion unter der Nummer brächte es zum Absturz.
     let looks = LoadLibraryA(c"uxtheme.dll".as_ptr().cast());
     assert!(looks != 0 && [49, 104, 106, 132, 133, 135, 136].iter().all(|number| GetProcAddress(looks, *number as *const u8) == 0));
+    // The import library knows this one only by its number.
+    assert!(GetProcAddress(looks, 47 as *const u8) != 0 && GetProcAddress(looks, 47 as *const u8) == GetProcAddress(looks, c"DrawThemeBackgroundEx".as_ptr().cast()));
     let shell = LoadLibraryA(c"shell32.dll".as_ptr().cast());
     assert!(GetProcAddress(shell, 680 as *const u8) == GetProcAddress(shell, c"IsUserAnAdmin".as_ptr().cast()) && GetProcAddress(shell, 681 as *const u8) == 0);
     assert!(LoadLibraryA(c"fehlt.dll".as_ptr().cast()) == 0 && GetLastError() == 126);

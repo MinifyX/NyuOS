@@ -106,7 +106,7 @@ fn failed(status: Status) -> u32 {
 
 // ---- Geräte ----
 /// Kennungen von Lautsprecher und Mikrofon, aufgebaut wie bei Windows
-const IDS: [&str; 2] = ["{0.0.0.00000000}.{6e79756f-7300-4c61-8000-746f6e000001}", "{0.0.1.00000000}.{6e79756f-7300-4c61-8000-746f6e000002}"];
+pub const IDS: [&str; 2] = ["{0.0.0.00000000}.{6e79756f-7300-4c61-8000-746f6e000001}", "{0.0.1.00000000}.{6e79756f-7300-4c61-8000-746f6e000002}"];
 /// EDataFlow. Jedes Objekt zu einem Gerät trägt seine Richtung bei sich.
 const RENDERS: u32 = 0;
 const CAPTURES: u32 = 1;
@@ -368,11 +368,17 @@ unsafe fn change_together(work: impl FnOnce(&mut Together)) -> u32 {
         ((together.loud, together.mute, together.sides), together.all.iter().filter_map(Weak::upgrade).collect::<Vec<_>>())
     };
     all.iter().for_each(|open| open.set_loud(loud));
+    direct::refresh();
     OK
 }
 /// Für `waveOutSetVolume`, das für alles im Programm gilt
 pub unsafe fn set_sides(sides: [f32; 2]) {
     change_together(|all| all.sides = sides);
+}
+/// What applies to everything this program plays, left and right
+pub fn together() -> [f32; 2] {
+    let together = TOGETHER.lock();
+    together.sides.map(|side| if together.mute { 0.0 } else { side * together.loud })
 }
 unsafe fn refresh(open: &Open) {
     let loud = {

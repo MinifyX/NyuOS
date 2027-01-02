@@ -71,8 +71,12 @@ pub fn heed_switch(user: &User, who: &Token) {
 }
 /// Erst daneben, dann tauschen, so liest niemand etwas Halbes.
 pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(), Status> {
-    // Den Ordner gibt es erst mit dem ersten Eintrag, vielleicht auch den der ganzen Registry noch nicht.
     let from = key.find(r"\Registry\").map_or(key.len(), |at| at + r"\Registry".len());
+    write_file(from, key, &format!("={name}"), &encode(lines), who)
+}
+/// The same for any file. Folders are made where they are missing, but only behind the first `from` bytes.
+pub fn write_file(from: usize, key: &str, name: &str, bytes: &[u8], who: &Token) -> Result<(), Status> {
+    // Den Ordner gibt es erst mit dem ersten Eintrag, vielleicht auch den der ganzen Registry noch nicht.
     for end in key.char_indices().filter(|&(at, c)| at >= from && c == '\\').map(|(at, _)| at).chain([key.len()]) {
         let request = Request { access: FILE_READ_ATTRIBUTES, share: 7, disposition: FILE_OPEN_IF, options: FILE_DIRECTORY_FILE, attributes: 0, rights: None };
         fat::open_as(&wide(&key[..end]), Some(who), &request)?;
@@ -80,13 +84,13 @@ pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(),
     let request = Request { access: FILE_ALL, share: 0, disposition: FILE_OVERWRITE_IF, ..Request::reading() };
     // `advapi32` nimmt hier die Nummer des Programms, 0 hat keines.
     let (file, ..) = fat::open_as(&wide(&format!(r"{key}\~0-0")), Some(who), &request)?;
-    let (bytes, mut done) = (encode(lines), 0);
+    let mut done = 0;
     file.write(Start::At(0), bytes.len() as u64, |place| {
         place.copy_from_slice(&bytes[done..done + place.len()]);
         done += place.len();
         Ok(())
     })?;
-    let target = wide(&format!("{key}\\={name}"));
+    let target = wide(&format!("{key}\\{name}"));
     // Liest gerade jemand den alten Wert, dauert das nur einen Augenblick.
     for _ in 0..50 {
         if fat::rename(&file, &target, true, who).is_ok() {
@@ -98,7 +102,7 @@ pub fn write(key: &str, name: &str, lines: &[String], who: &Token) -> Result<(),
 }
 
 /// Was von wem zuletzt gespeichert wurde
-static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; 7])>> = Mutex::new(None);
+static SAVED: Mutex<Option<(u32, [Option<Vec<String>>; VALUES.len()])>> = Mutex::new(None);
 /// Lädt, was sich das Menü für diesen Benutzer merkt, oder speichert, was sich daran geändert hat. Liefert, was er zuletzt benutzt hat.
 pub fn keep(user: &User, who: &Token) -> Vec<(u64, String)> {
     let (key, mut saved) = (key(user, KEY), SAVED.lock());

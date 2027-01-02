@@ -207,11 +207,16 @@ pub unsafe extern "C" fn _close(number: i32) -> i32 {
     let Some(file) = open_file(number) else { return -1 };
     OPEN.lock()[number as usize] = None;
     connect_standard(number, 0);
-    if CloseHandle(file.handle) == 0 {
+    if !let_go(number, file.handle) {
         set_system_error();
         return -1;
     }
     0
+}
+/// Output and errors often are one handle, whoever starts a program passes it on twice. It stays open until both are closed.
+unsafe fn let_go(number: i32, handle: u64) -> bool {
+    let shared = matches!(number, 1 | 2) && OPEN.lock()[3 - number as usize].is_some_and(|other| other.handle == handle);
+    shared || CloseHandle(handle) != 0
 }
 #[bridge::export]
 pub unsafe extern "C" fn _read(number: i32, buffer: *mut u8, length: u32) -> i32 {
@@ -565,6 +570,17 @@ impl File {
         File { outside: [0; 3], _rest: [0; 4], stream: Box::into_raw(Box::new(Mutex::new(stream))) }
     }
 }
+/// Words in a CRITICAL_SECTION
+const SECTION: usize = if cfg!(target_pointer_width = "64") { 5 } else { 6 };
+/// What `fopen` gives out. Programs built with MinGW enter this lock themselves, they know its place from `_FILEX` of the old library.
+#[repr(C)]
+struct Opened {
+    file: File,
+    /// CRITICAL_SECTION
+    section: [nt::Word; SECTION],
+}
+/// For the three fixed ones MinGW uses `_lock` with the numbers from here on.
+const STANDARD_LOCKS: i32 = 16;
 /// Alte Programme greifen unter dem Namen `_iob` direkt darauf zu.
 #[repr(align(16))]
 pub struct Standard(UnsafeCell<[u8; 3 * size_of::<File>()]>);
@@ -637,7 +653,9 @@ unsafe fn open_for(name: &[u16], mode: &[u8], share: i32) -> Option<(i32, bool, 
 }
 fn stream_for(file: i32, plus: bool, access: i32) -> *mut File {
     let stream = Stream { file, reads: plus || access == 0, writes: plus || access == 1, ..Stream::new() };
-    let file = Box::into_raw(Box::new(File::new(stream)));
+    let opened = Box::into_raw(Box::new(Opened { file: File::new(stream), section: [0; SECTION] }));
+    unsafe { ntdll::RtlInitializeCriticalSectionEx((&raw mut (*opened).section).cast(), 0, 0) };
+    let file = opened.cast::<File>();
     STREAMS.lock().push(file as usize);
     file
 }
@@ -682,7 +700,9 @@ pub unsafe extern "C" fn fclose(file: *mut File) -> i32 {
     };
     if known {
         drop(Box::from_raw((*file).stream));
-        drop(Box::from_raw(file));
+        let opened = file.cast::<Opened>();
+        ntdll::RtlDeleteCriticalSection((&raw mut (*opened).section).cast());
+        drop(Box::from_raw(opened));
     } else {
         // Einer der drei festen: bleibt stehen, ist aber zu.
         let mut stream = lock(file);
@@ -1005,7 +1025,7 @@ pub unsafe extern "C" fn _dup2(from: i32, to: i32) -> i32 {
         all[to as usize].replace(file)
     };
     if let Some(old) = old {
-        CloseHandle(old.handle);
+        let_go(to, old.handle);
     }
     0
 }
@@ -1097,12 +1117,22 @@ pub unsafe extern "C" fn fread_s(to: *mut u8, room: usize, size: usize, count: u
 
 /// Jeder Aufruf sperrt für sich. Wer mehrere zusammenfassen will, hält zusätzlich diese Sperre.
 #[bridge::export]
-pub extern "C" fn _lock_file(_file: *mut File) {
-    unsafe { start::_lock(63) };
+pub unsafe extern "C" fn _lock_file(file: *mut File) {
+    match standard_number(file) {
+        Some(number) => start::_lock(STANDARD_LOCKS + number),
+        None => _ = ntdll::RtlEnterCriticalSection((&raw mut (*file.cast::<Opened>()).section).cast()),
+    }
 }
 #[bridge::export]
-pub extern "C" fn _unlock_file(_file: *mut File) {
-    unsafe { start::_unlock(63) };
+pub unsafe extern "C" fn _unlock_file(file: *mut File) {
+    match standard_number(file) {
+        Some(number) => start::_unlock(STANDARD_LOCKS + number),
+        None => _ = ntdll::RtlLeaveCriticalSection((&raw mut (*file.cast::<Opened>()).section).cast()),
+    }
+}
+fn standard_number(file: *mut File) -> Option<i32> {
+    let first = __iob_func();
+    (0..3).find(|&number| first.wrapping_add(number as usize) == file)
 }
 macro_rules! same {
     ($($name:ident = $target:ident ($($value:ident: $kind:ty),*) -> $result:ty;)*) => { $(

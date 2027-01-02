@@ -19,7 +19,7 @@ impl Source for Memory {
     }
 }
 pub fn roots() -> Roots {
-    Roots::new(include_bytes!("../pruef/wurzel.bin").to_vec())
+    Roots::new([&include_bytes!("../pruef/wurzel.bin")[..], include_bytes!("../pruef/names-root.bin")].concat())
 }
 /// Ein Tag, an dem das Zertifikat der Pakete gilt
 pub const NOW: u64 = 1_830_000_000;

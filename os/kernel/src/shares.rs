@@ -227,6 +227,7 @@ pub struct File {
     pub position: Mutex<u64>,
     /// Wie bei `fat::File`
     pub background: bool,
+    pub mode: u32,
     pub binding: Mutex<Binding>,
     listing: Mutex<Listing>,
     deleted: AtomicBool,
@@ -278,7 +279,7 @@ impl File {
         let Target { server, share, path, .. } = target;
         *server.open.lock().entry(share.to_lowercase()).or_insert(0) += 1;
         let (directory, positioned) = (opened.info.attributes & FILE_ATTRIBUTE_DIRECTORY != 0, request.options & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) != 0);
-        let file = File { server, number, file: opened.file, share, path: Mutex::new(path), directory, position: Mutex::new(0), background: !positioned && !directory,
+        let file = File { server, number, file: opened.file, share, path: Mutex::new(path), directory, position: Mutex::new(0), background: !positioned && !directory, mode: request.options & FILE_MODE,
             binding: Mutex::new(Binding::default()), listing: Mutex::new(Listing::default()), deleted: AtomicBool::new(false) };
         Ok((file, access, opened.action))
     }

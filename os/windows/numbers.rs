@@ -7,6 +7,7 @@ const CDECL: u32 = u32::MAX;
 const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
     ("cabinet", &[
         ("FDICreate", 20, CDECL), ("FDIIsCabinet", 21, CDECL), ("FDICopy", 22, CDECL), ("FDIDestroy", 23, CDECL),
+        ("CreateDecompressor", 40, 12), ("Decompress", 43, 24), ("CloseDecompressor", 45, 4),
     ]),
     ("comctl32", &[
         ("InitCommonControls", 17, 0), ("TaskDialog", 344, 32), ("TaskDialogIndirect", 345, 16), ("LoadIconMetric", 380, 16), ("LoadIconWithScaleDown", 381, 20),
@@ -82,7 +83,12 @@ const NUMBERS: &[(&str, &[(&str, u32, u32)])] = &[
         ("SHCreateMemStream", 12, 8), ("GetAcceptLanguagesA", 14, 8), ("GetAcceptLanguagesW", 15, 8), ("ConnectToConnectionPoint", 168, 24), ("IUnknown_GetWindow", 172, 8), ("QISearch", 219, 16), ("IsOS", 437, 4), ("IStream_Reset", 213, 4), ("SHStripMneumonicA", 203, 4), ("SHStripMneumonicW", 225, 4),
     ]),
     ("sysmisc", &[
+        // uxtheme, in the import library only by number
+        ("DrawThemeBackgroundEx", 47, 24),
         ("ActivateAudioInterfaceAsync", 17, 20), ("D3D12CreateDevice", 101, 16),
+        // dsound: its import library only knows numbers.
+        ("DirectSoundCreate", 1, 12), ("DirectSoundEnumerateA", 2, 8), ("DirectSoundEnumerateW", 3, 8), ("DirectSoundCaptureCreate", 6, 12), ("DirectSoundCaptureEnumerateA", 7, 8),
+        ("DirectSoundCaptureEnumerateW", 8, 8), ("GetDeviceID", 9, 8), ("DirectSoundFullDuplexCreate", 10, 40), ("DirectSoundCreate8", 11, 12), ("DirectSoundCaptureCreate8", 12, 12),
         // wldap32
         ("ldap_sslinit", 217, CDECL), ("ldap_set_option", 211, CDECL), ("ldap_simple_bind_s", 60, CDECL), ("ldap_bind_s", 45, CDECL), ("ldap_unbind_s", 46, CDECL),
         ("ldap_search_s", 50, CDECL), ("ldap_msgfree", 41, CDECL), ("ldap_err2string", 22, CDECL), ("ldap_first_entry", 26, CDECL), ("ldap_next_entry", 27, CDECL),

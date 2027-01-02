@@ -14,6 +14,7 @@ extern "system" {
 #[bridge::import]
 #[link(name = "user32", kind = "raw-dylib")]
 extern "system" {
+    fn GetKeyState(key: i32) -> i16;
 }
 /// 1 = einverstanden, 0 = beim ersten Mal nicht, 2 = kennt die Frage nicht
 static HOW: AtomicU32 = AtomicU32::new(0);
@@ -103,6 +104,30 @@ pub unsafe fn quick() {
         if GetWindowTextW(field, text.as_mut_ptr(), 8) == 2 {
             assert!(text[..2] == [b'b'.into(), b'c'.into()], "{text:?}");
             ExitProcess(24);
+        }
+    }
+}
+
+/// Which of Shift, Ctrl and Alt are down after each message, and on which side
+pub unsafe fn sides() {
+    const ASKED: [i32; 9] = [0x10, 0x11, 0x12, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5];
+    // Both Shift keys one after the other, AltGr with a key, the right Ctrl. AltGr is the left Ctrl and the right Alt.
+    const WANTED: [u32; 12] = [0b000_001_001, 0b000_011_001, 0b000_010_001, 0, 0b000_100_010, 0b100_100_110, 0b100_100_110, 0b100_100_110, 0b100_000_100, 0, 0b001_000_010, 0];
+    let class = wide("PruefungSeiten");
+    RegisterClassExW(&Class { size: size_of::<Class>() as u32, style: 0, proc: typed, class_extra: 0, window_extra: 0, instance: 0, icon: 0, cursor: 0, background: 0,
+        menu: null(), name: class.as_ptr(), small_icon: 0 });
+    CreateWindowExW(0, class.as_ptr(), null(), 0x10cf_0000, 50, 50, 300, 200, 0, 0, 0, 0);
+    let (mut message, mut at) = ([0; 6], 0);
+    while GetMessageW(&mut message, 0, 0, 0) > 0 {
+        if !(0x100..=0x105).contains(&(message[1] as u32)) {
+            DispatchMessageW(&message);
+            continue;
+        }
+        let found = ASKED.iter().enumerate().fold(0, |all, (bit, &key)| all | u32::from(GetKeyState(key) < 0) << bit);
+        assert!(found == WANTED[at], "{at}: {found:09b}");
+        at += 1;
+        if at == WANTED.len() {
+            ExitProcess(25);
         }
     }
 }

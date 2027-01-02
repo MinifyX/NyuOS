@@ -32,6 +32,7 @@ extern "system" {
 }
 #[bridge::import]
 #[link(name = "ntdll", kind = "raw-dylib")]
+#[allow(clashing_extern_declarations)]
 extern "system" {
     fn NtOpenFile(file: *mut Word, access: u32, attributes: *const Place, result: *mut [Word; 2], share: u32, options: u32) -> u32;
 }

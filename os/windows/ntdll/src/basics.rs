@@ -273,3 +273,14 @@ pub unsafe extern "system" fn NtQuerySystemInformationEx(class: u32, query: *con
 pub unsafe extern "system" fn RtlReleasePath(path: *mut u16) {
     heap::RtlFreeHeap(&raw mut heap::MAIN, 0, path.cast());
 }
+
+/// With `MEM_PRESERVE_PLACEHOLDER` a placeholder stays. The other flag is only a hint about priorities.
+#[bridge::export]
+pub unsafe extern "system" fn NtUnmapViewOfSectionEx(process: u64, address: u64, flags: u32) -> Status {
+    const WITH_TRANSIENT_BOOST: u32 = 1;
+    match flags & !WITH_TRANSIENT_BOOST {
+        0 => NtUnmapViewOfSection(process, address),
+        nt::MEM_PRESERVE_PLACEHOLDER => NtFreeVirtualMemory(process, &mut { address }, &mut 0, nt::MEM_UNMAP_PRESERVE),
+        _ => Status::INVALID_PARAMETER,
+    }
+}

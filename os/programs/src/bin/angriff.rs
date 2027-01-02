@@ -1257,6 +1257,9 @@ unsafe fn sounds() {
     for (action, value) in [(0, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_LOUD, 0), (SOUND_MUTE, 1), (u32::MAX, 0)] {
         expect!(NyuControlSound(ear, action, value), INVALID_PARAMETER);
     }
+    // Past the equalizer listen only the settings.
+    expect!(NyuControlSound(ear, SOUND_RAW, 1), ACCESS_DENIED);
+    expect!(NyuControlSound(ear, SOUND_RAW, 2), INVALID_PARAMETER);
     let event = self::event(0, EVENT_ALL);
     expect!(NyuControlSound(ear, SOUND_EVENT, event), SUCCESS);
     expect!(NyuControlSound(ear, SOUND_RUN, 1), SUCCESS);
@@ -1282,7 +1285,7 @@ unsafe fn sounds() {
     let (mut text, mut needed) = ([0u8; 8], 7);
     expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, &mut needed), SUCCESS);
     assert!(needed == 0);
-    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (u32::MAX, 0)] {
+    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (u32::MAX, 0)] {
         expect!(NyuMicrophone(action, c"C:\\a".as_ptr().cast_mut().cast(), length, null_mut()), ACCESS_DENIED);
     }
     for place in bad {
@@ -2090,6 +2093,15 @@ unsafe fn clipboard() {
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
         expect!(NyuControlConsole(output(), 1, 7, bad as *mut [u32; 6]), ACCESS_VIOLATION);
     }
+    // A console of one's own needs two pipes, and only its own handle controls it.
+    for which in [nt::console::PSEUDO_NEW, nt::console::PSEUDO_SIZE, nt::console::PSEUDO_RELEASE, nt::console::PSEUDO_CLEAR] {
+        expect!(NyuControlConsole(1, which, 80 | 25 << 16, &mut [0; 6]), INVALID_HANDLE);
+        expect!(NyuControlConsole(output(), which, 80 | 25 << 16, &mut [0; 6]), OBJECT_TYPE_MISMATCH);
+    }
+    expect!(NyuControlConsole(output(), nt::console::PSEUDO_NEW, 80 | 25 << 16, 2u64 as *mut [u32; 6]), ACCESS_VIOLATION);
+    // And what a thread waits for is only called off with a handle for it.
+    expect!(NyuCancelRequest(1, 0, nt::net::CANCEL_THREAD), INVALID_HANDLE);
+    expect!(NyuCancelRequest(output(), 0, nt::net::CANCEL_THREAD), OBJECT_TYPE_MISMATCH);
     for mode in [15, 7, 3] {
         expect!(NyuControlConsole(output(), 1, mode, &mut state), SUCCESS);
     }
@@ -2212,7 +2224,7 @@ unsafe fn clipboard() {
         expect!(NyuTray(TRAY_PLACE, window, 1, 0, 0, null(), null(), place.as_mut_ptr()), NOT_FOUND);
     }
     expect!(NyuTray(TRAY_FOCUS, 0, 0, 0, 0, null(), null(), null_mut()), NOT_FOUND);
-    for action in [0, 5, 0xff, u32::MAX] {
+    for action in [0, 8, 0xff, u32::MAX] {
         expect!(NyuTray(action, 1, 1, 0, 0, null(), null(), place.as_mut_ptr()), INVALID_PARAMETER);
     }
     for flags in [0x20, 1 << TRAY_VERSION, 2 << TRAY_VERSION, 5 << TRAY_VERSION, 8 << TRAY_VERSION, 1 << 31, u32::MAX] {
@@ -2221,6 +2233,11 @@ unsafe fn clipboard() {
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
         expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_ICON, bad as *const u32, null(), null_mut()), ACCESS_VIOLATION);
         expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_TIP, null(), bad as *const Text, null_mut()), ACCESS_VIOLATION);
+        // Nobody is asked about the taskbar if the answer has nowhere to go.
+        for action in [TRAY_PINNED, TRAY_PIN] {
+            expect!(NyuTray(action, 0, 0, 0, 0, null(), null(), bad as *mut i32), ACCESS_VIOLATION);
+        }
+        expect!(NyuTray(TRAY_NAME, 0, 0, 0, 0, null(), bad as *const Text, null_mut()), ACCESS_VIOLATION);
     }
     assert!(place == [7; 4]);
     // Einfärben: aus oder eine Farbe, sonst nichts

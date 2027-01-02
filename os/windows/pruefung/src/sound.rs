@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Ton auf drei Wegen: WASAPI, `waveOut` und `PlaySound`. `run.py` nimmt auf, was die Karte bekommt, und misst Höhe und Lautstärke nach.
+//! Ton auf vier Wegen: WASAPI, `waveOut`, DirectSound und `PlaySound`. `run.py` nimmt auf, was die Karte bekommt, und misst Höhe und Lautstärke nach.
 //! Vom Mikrofon kommt auf zwei Wegen Stille, denn erlaubt hat es hier niemand. Geprüft wird dabei der Takt.
 use crate::wide;
 use alloc::{boxed::Box, vec, vec::Vec};
@@ -49,6 +49,17 @@ extern "system" {
     fn waveInReset(handle: u64) -> u32;
     fn waveInClose(handle: u64) -> u32;
     fn PlaySoundW(name: *const u16, module: u64, flags: u32) -> i32;
+}
+#[bridge::import]
+#[link(name = "dsound", kind = "raw-dylib")]
+extern "system" {
+    fn DirectSoundCreate8(device: *const Guid, result: *mut u64, outer: u64) -> u32;
+    fn DirectSoundEnumerateW(call: u64, context: u64) -> u32;
+}
+#[bridge::import]
+#[link(name = "user32", kind = "raw-dylib")]
+extern "system" {
+    fn GetDesktopWindow() -> u64;
 }
 /// WAVEHDR
 #[repr(C)]
@@ -475,6 +486,136 @@ unsafe fn events() {
     assert_eq!(PlaySoundW(wide("SystemExit").as_ptr(), 0, ALIAS), 1);
     assert_eq!(RegDeleteTreeW(USER, own.as_ptr()), 0);
 }
+/// DSBUFFERDESC
+#[repr(C)]
+struct Wish {
+    size: u32,
+    flags: u32,
+    bytes: u32,
+    reserved: u32,
+    format: Word,
+    algorithm: [u8; 16],
+}
+/// DSBPOSITIONNOTIFY
+#[repr(C)]
+struct Mark {
+    offset: u32,
+    event: Word,
+}
+static DEVICES_SEEN: AtomicU32 = AtomicU32::new(0);
+#[bridge::callback]
+unsafe extern "system" fn see(device: u64, name: *const u16, _module: *const u16, context: u64) -> i32 {
+    // The first one is "whatever is usual" and has no identifier.
+    assert_eq!((device == 0, context), (DEVICES_SEEN.fetch_add(1, SeqCst) == 0, 7));
+    assert_ne!(name.read(), 0);
+    1
+}
+/// 600 hertz on both sides, the right one half as loud: a buffer of a quarter second that goes round twice. All answers are measured on Windows.
+unsafe fn direct() {
+    const NOTIFY: Guid = guid(0xb021_0783, 0x89cd, 0x11d0, [0xaf, 0x08, 0, 0xa0, 0xc9, 0x25, 0xcd, 0x16]);
+    const INVALID: u32 = 0x8007_0057;
+    const INVALID_CALL: u32 = 0x8878_0032;
+    const NO_CONTROL: u32 = 0x8878_001e;
+    assert_eq!((DirectSoundEnumerateW(see as *const () as u64, 7), DirectSoundEnumerateW(0, 0)), (0, INVALID));
+    assert!(DEVICES_SEEN.load(SeqCst) >= 2);
+    let (unknown, mut sound) = (guid(1, 2, 3, [4; 8]), 0u64);
+    assert_eq!((DirectSoundCreate8(&unknown, &mut sound, 0), sound), (0x8878_0078, 0));
+    assert_eq!(DirectSoundCreate8(null(), &mut sound, 0), 0);
+    let sound = sound as Word;
+    let window = GetDesktopWindow() as Word;
+    assert_eq!((call!(sound, 6, 0 => Word, 2 => u32), call!(sound, 6, window => Word, 5 => u32), call!(sound, 6, window => Word, 2 => u32)), (INVALID, INVALID, 0));
+    assert_eq!(call!(sound, 10, null() => *const Guid), 0x8878_0082);
+
+    let format = shape(2, 24_000, 16, 1);
+    let create = |flags: u32, bytes: u32, format: *const u8| {
+        let wish = Wish { size: size_of::<Wish>() as u32, flags, bytes, reserved: 0, format: format as Word, algorithm: [0; 16] };
+        let mut buffer: Word = 0;
+        let code = call!(sound, 3, &wish => *const Wish, &mut buffer => *mut Word, 0 => Word);
+        (code, buffer)
+    };
+    // Too small, no size, no form, both kinds of mixing, 3D in stereo, a primary buffer with a form
+    for (flags, bytes, form) in [(0, 2, true), (0, 0, true), (0, 4800, false), (0xc, 4800, true), (0x10, 4800, true), (1, 0, true)] {
+        assert_eq!(create(flags, bytes, if form { format.as_ptr() } else { null() }), (INVALID, 0), "{flags:#x} {bytes}");
+    }
+    let (code, primary) = create(1, 0, null());
+    assert_eq!((code, create(1, 0, null())), (0, (0, primary)));
+    ::com::release(primary.into());
+    assert_eq!((call!(primary, 14, format.as_ptr() => *const u8), call!(primary, 12, 0 => u32, 0 => u32, 0 => u32), call!(primary, 12, 0 => u32, 0 => u32, 1 => u32), call!(primary, 18)),
+        (0, INVALID, 0, 0));
+    let (code, plain) = create(0, 4800, format.as_ptr());
+    assert_eq!((code, call!(plain, 15, 0 => i32), call!(plain, 16, 0 => i32), call!(plain, 17, 0 => u32)), (0, NO_CONTROL, NO_CONTROL, NO_CONTROL));
+    let mut marks_of: Word = 0;
+    assert_eq!(call!(plain, 0, &NOTIFY => *const Guid, &mut marks_of => *mut Word), 0x8000_4002);
+    ::com::release(plain.into());
+
+    const SIZE: u32 = 24_000;
+    let (code, buffer) = create(0x1e0, SIZE, format.as_ptr());
+    let mut caps = [20u32, 0, 0, 0, 0];
+    assert_eq!((code, call!(buffer, 3, caps.as_mut_ptr() => *mut u32), caps), (0, 0, [20, 0x1e8, SIZE, 0, 0]));
+    assert_eq!((call!(buffer, 15, 1 => i32), call!(buffer, 15, -10_001 => i32), call!(buffer, 16, 10_001 => i32), call!(buffer, 17, 99 => u32), call!(buffer, 17, 200_001 => u32)),
+        (INVALID, INVALID, INVALID, INVALID, INVALID));
+    let (mut rate, mut pan) = (0u32, 0i32);
+    assert_eq!((call!(buffer, 17, 8000 => u32), call!(buffer, 17, 0 => u32), call!(buffer, 8, &mut rate => *mut u32), rate), (0, 0, 0, 24_000));
+    assert_eq!((call!(buffer, 16, -602 => i32), call!(buffer, 7, &mut pan => *mut i32), pan), (0, 0, -602));
+    // Across the end there are two pieces.
+    let (mut first, mut first_size, mut second, mut second_size) = (null_mut::<u8>(), 0u32, null_mut::<u8>(), 0u32);
+    let mut lock = |offset: u32, count: u32, flags: u32| {
+        let code = call!(buffer, 11, offset => u32, count => u32, &mut first => *mut *mut u8, &mut first_size => *mut u32, &mut second => *mut *mut u8, &mut second_size => *mut u32, flags => u32);
+        // Windows does not lock the same place twice. The address stays valid all the same.
+        assert_eq!(call!(buffer, 19, first as Word => Word, first_size => u32, second as Word => Word, second_size => u32), 0);
+        (code, first, first_size, second, second_size)
+    };
+    let (_, start, ..) = lock(0, SIZE, 0);
+    assert_eq!(lock(SIZE - 4, 12, 0), (0, start.add(SIZE as usize - 4), 4, start, 8));
+    assert_eq!((lock(SIZE, 4, 0), lock(4, 0, 0), lock(0, SIZE + 4, 0)), ((INVALID, null_mut(), 0, null_mut(), 0), (INVALID, null_mut(), 0, null_mut(), 0), (INVALID, null_mut(), 0, null_mut(), 0)));
+    assert_eq!(lock(0, 0, 2), (0, start, SIZE, null_mut(), 0));
+    for (at, value) in wave(40.0, SIZE as usize / 4).into_iter().enumerate() {
+        start.cast::<[i16; 2]>().add(at).write([(value * 8000.0) as i16; 2]);
+    }
+
+    assert_eq!(call!(buffer, 0, &NOTIFY => *const Guid, &mut marks_of => *mut Word), 0);
+    let events: [u64; 3] = core::array::from_fn(|_| CreateEventW(0, 0, 0, null()));
+    let mark = |offset, event: u64| Mark { offset, event: event as Word };
+    let marks = [mark(0, events[0]), mark(SIZE / 2, events[1]), mark(u32::MAX, events[2])];
+    assert_eq!((call!(marks_of, 3, 1 => u32, &mark(SIZE, events[0]) => *const Mark), call!(marks_of, 3, 3 => u32, marks.as_ptr() => *const Mark)), (INVALID, 0));
+    let status = || {
+        let mut status = 9u32;
+        assert_eq!(call!(buffer, 9, &mut status => *mut u32), 0);
+        status
+    };
+    let places = || {
+        let (mut play, mut write) = (9u32, 9u32);
+        assert_eq!(call!(buffer, 4, &mut play => *mut u32, &mut write => *mut u32), 0);
+        (play, write)
+    };
+    assert_eq!((status(), places()), (0, (0, 0)));
+    assert_eq!((call!(buffer, 12, 0 => u32, 0 => u32, 1 => u32), status(), call!(marks_of, 3, 0 => u32, null() => *const Mark)), (0, 5, INVALID_CALL));
+    assert_eq!((WaitForSingleObject(events[0], 2000), WaitForSingleObject(events[1], 2000)), (0, 0), "No word from the first round");
+    let (play, write) = places();
+    assert!(play >= SIZE / 2 && play % 4 == 0 && write != play, "{play} {write}");
+    // Back at the start, this round is the last.
+    assert_eq!(WaitForSingleObject(events[0], 2000), 0);
+    assert_eq!((call!(buffer, 12, 0 => u32, 0 => u32, 0 => u32), status()), (0, 1));
+    assert_eq!((WaitForSingleObject(events[1], 2000), WaitForSingleObject(events[2], 2000)), (0, 0), "It never ends");
+    assert_eq!((status(), places()), (0, (0, 0)));
+    // Stopped in the middle it stays there and says so once.
+    assert_eq!((call!(buffer, 13, 1003 => u32), places(), call!(buffer, 13, SIZE => u32)), (0, (1000, 1000), INVALID));
+    assert_eq!((call!(buffer, 15, -10_000 => i32), call!(buffer, 12, 0 => u32, 0 => u32, 1 => u32)), (0, 0));
+    Sleep(60);
+    assert_eq!((call!(buffer, 18), WaitForSingleObject(events[2], 0), call!(buffer, 18), WaitForSingleObject(events[2], 0)), (0, 0, 0, 258));
+    let (play, write) = places();
+    assert!(play == write && play > 1000, "{play} {write}");
+    // A copy shares the sound but not the place.
+    let mut copy: Word = 0;
+    assert_eq!(call!(sound, 5, buffer => Word, &mut copy => *mut Word), 0);
+    let (mut same, mut size) = (null_mut::<u8>(), 0u32);
+    assert_eq!(call!(copy, 11, 0 => u32, 4 => u32, &mut same => *mut *mut u8, &mut size => *mut u32, 0 => Word, 0 => Word, 0 => u32), 0);
+    assert_eq!((same, call!(buffer, 14, format.as_ptr() => *const u8), call!(buffer, 20)), (start, INVALID_CALL, 0));
+    for object in [copy, marks_of, buffer, primary, sound] {
+        ::com::release(object.into());
+    }
+    events.into_iter().for_each(|event| _ = CloseHandle(event));
+}
 pub fn run() {
     unsafe {
         assert_eq!(CoInitializeEx(0, 0), 0);
@@ -484,6 +625,8 @@ pub fn run() {
         CoUninitialize();
         Sleep(100);
         older();
+        Sleep(100);
+        direct();
         Sleep(100);
         clip();
         Sleep(200);

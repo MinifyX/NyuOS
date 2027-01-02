@@ -455,6 +455,13 @@ pub unsafe extern "system" fn SHGetKnownFolderItem(folder: *const com::Guid, fla
         return 0x8007_0057;
     }
     object.write(0);
+    if folder.is_null() || kind.is_null() {
+        return 0x8007_0057;
+    }
+    // This one has no path.
+    if *folder == crate::apps::FOLDER {
+        return crate::apps::folder(kind, object);
+    }
     let mut path = core::ptr::null_mut();
     let mut status = crate::SHGetKnownFolderPath(folder, flags, token, &mut path);
     if status == 0 {

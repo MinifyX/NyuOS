@@ -113,6 +113,7 @@ pub unsafe fn run() -> String {
 }
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
+#[allow(clashing_extern_declarations)]
 extern "system" {
     fn CreateNamedPipeW(name: *const u16, open: u32, mode: u32, most: u32, out: u32, within: u32, time: u32, security: nt::Word) -> nt::Word;
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: nt::Word, how: u32, flags: u32, like: nt::Word) -> nt::Word;

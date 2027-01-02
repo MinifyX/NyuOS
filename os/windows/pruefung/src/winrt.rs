@@ -126,6 +126,7 @@ macro_rules! call {
 mod json;
 mod kept;
 mod parcels;
+mod pinned;
 
 unsafe fn string(text: &str) -> u64 {
     let units: Vec<u16> = text.encode_utf16().collect();
@@ -846,6 +847,13 @@ pub unsafe fn json() -> String {
 pub unsafe fn parcels() -> String {
     assert!(RoInitialize(1) == 0);
     parcels::run();
+    RoUninitialize();
+    core::mem::take(&mut *&raw mut SEEN)
+}
+/// `TaskbarManager` and what belongs to it, what Windows says is in `pinned.txt`.
+pub unsafe fn pinned() -> String {
+    assert!(RoInitialize(1) == 0);
+    pinned::run();
     RoUninitialize();
     core::mem::take(&mut *&raw mut SEEN)
 }

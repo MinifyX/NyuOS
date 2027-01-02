@@ -47,7 +47,7 @@ TESTS = {
     "normal-2": [OK, "Tastatur: bereit", "Maus: bereit", *LATER],
     # Startmenü und Kalender in Bewegung und das Dock. Das kostet Sekunden, darum nur hier.
     "leiste": [OK, "Test Bewegungen: OK", "Test Dock: OK", "Test Glas: OK", "Test Mitteilungen: OK", "Test Startmenü: OK"],
-    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Kontrollzentrum: OK"],
+    "leiste-2": [OK, "Test Lautstärke: OK", "Test Pille: OK", "Test Anheften: OK", "Test Kontrollzentrum: OK"],
     # Der Übergang vom Sperrbild zum Schreibtisch, jede Art, auch auf drei Bildschirmen
     "entsperren": [OK, "Test Entsperren: OK"],
     # Mit simulierter Zeit: Windows weckt QEMU sonst oft nur alle 15,6 ms.
@@ -90,12 +90,12 @@ TESTS = {
     "miteinander": [OK, "COM: OK", "WinRT-Bibliothek: OK", "Test Konsole: OK", "Test Miteinander: OK"],
     "laufzeiten": [OK, "Test Laufzeiten: OK"],
     "hintergrund": [OK, "Test Hintergrund: OK"],
-    # Drei Töne auf drei Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
+    # Vier Töne auf vier Wegen. QEMU nimmt auf, was die Tonkarte bekommt, siehe `check_sound`.
     "ton": [OK, "Tonkarte: bereit", "Test Ton: OK"],
     "oberflaeche": [OK, "Test Bildschirme: OK", "Test Editor: OK", "Test Oberfläche: OK"],
     # Dateimanager und Speicherplatz
     "dateien": [OK, "dateimanager: OK", "Test Dateien: OK"],
-    "dateien-2": [OK, "dateivorschau: OK", "Test Dateien 2: OK"],
+    "dateien-2": [OK, "dateivorschau: OK", "dateiarchive: OK", "Test Dateien 2: OK"],
     "skripte": [OK, "Test Skripte: OK"],
     "schutz": [OK, "Signaturen: OK", "Virenschutz: OK", "Virenschutz, fremd: OK", "Test Virenschutz: OK"],
     # Dasselbe, wenn der Dienst hängt, abstürzt oder fehlt. Das wartet viel, darum für sich.
@@ -244,7 +244,7 @@ def speakers():
 PROGRAMS = ["hallo", "absturz", "endlos", "lesen"]
 # Unsere eigenen Windows-Bibliotheken
 LIBRARIES = ["ntdll", "kernel32", "kernelbase", "msvcrt", "msvcp140", "msvcp120", "msvcp100", "gdi32", "user32", "advapi32", "ole32", "oleaut32", "imm32", "msctf",
-             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "sysmisc"]
+             "ws2_32", "wsock32", "comctl32", "shell32", "comdlg32", "shlwapi", "riched20", "winhttp", "crypt32", "bcrypt", "ncrypt", "dwrite", "d2d1", "gdiplus", "usp10", "cabinet", "msi", "taskschd", "msxml3", "wininet", "urlmon", "secur32", "mpr", "mscoree", "d3dx9_43", "windowscodecs", "vulkan-1", "sysmisc"]
 
 
 # Dieselben mit 32 Bit
@@ -418,6 +418,9 @@ def signed_programs():
     return all
 
 
+PACKAGE_ROOTS = ("wurzel.bin", "names-root.bin")
+
+
 def roots(selftest):
     """Stammzertifikate zum schnellen Lesen: hintereinander, vor jedem die Länge. In den Tests gehört die Wurzel des Webservers in gegennetz.py dazu."""
     text = (ROOT / "daten/stammzertifikate.pem").read_text(encoding="utf-8")
@@ -425,7 +428,7 @@ def roots(selftest):
     if selftest:
         all += [(ROOT / "tls/pruef/wurzel.der").read_bytes(), signed_programs()[0], gegennetz.PIECES["wurzel.der"]]
     # Die Wurzel der Pakete liegt schon in dieser Form da.
-    own = (ROOT / "paket/pruef/wurzel.bin").read_bytes() if selftest else b""
+    own = b"".join((ROOT / "paket/pruef" / name).read_bytes() for name in PACKAGE_ROOTS) if selftest else b""
     return b"".join(struct.pack("<I", len(one)) + one for one in all) + own
 
 
@@ -447,7 +450,7 @@ def shipped_roots():
 def authorities(selftest):
     """Wem NyuOS bei Programmen vertraut. In den Tests kommen deren eigene Wurzeln dazu, ohne Einschränkungen (`zert::lists::Rule::FREE`)."""
     # `wurzel.bin` hat seine Länge schon vorn stehen.
-    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], (ROOT / "paket/pruef/wurzel.bin").read_bytes()[4:]] if selftest else []
+    more = [signed_programs()[0], gegennetz.PIECES["wurzel.der"], *((ROOT / "paket/pruef" / name).read_bytes()[4:] for name in PACKAGE_ROOTS)] if selftest else []
     return (ROOT / "daten/aussteller.bin").read_bytes() + b"".join(struct.pack("<I", len(one)) + b"\xff" * 32 + one for one in more)
 
 
@@ -477,14 +480,14 @@ def build(selftest=False, measure=False):
     paths = {"PROGRAM_ANGRIFF": str(folder / "angriff.efi")} if selftest else {}
     files = {f"Programme/{name}.exe": (folder / f"{name}.efi").read_bytes() for name in PROGRAMS}
     folder = cargo(LIBRARIES[0], "x86_64-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES[1:]))
-    files |= {f"Windows/System32/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES}
+    files |= {f"Windows/System32/{name}.dll": (folder / f"{name.replace('-', '_')}.dll").read_bytes() for name in LIBRARIES}
     # Unsere Schriften für Programme, die Text selbst setzen. Die Lizenz verlangt ihren Text daneben.
     files |= {f"Windows/Fonts/{file.name}": schriftnamen.shipped(file) for file in (ROOT / "grafik" / "schrift").iterdir() if file.suffix in (".ttf", ".txt")}
     files |= klaenge.shipped(selftest)
     # Die Tests sollen ohne Internet gleich ausgehen.
     files |= {} if selftest else browserzeichen.shipped()
     folder = cargo(LIBRARIES_32[0], "i686-pc-windows-msvc", *(f"-p{name}" for name in LIBRARIES_32[1:] + ["cmd", "regsvr32", "msiexec", "oeffnen", "werkzeuge"]))
-    files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name}.dll").read_bytes() for name in LIBRARIES_32}
+    files |= {f"Windows/SysWOW64/{name}.dll": (folder / f"{name.replace('-', '_')}.dll").read_bytes() for name in LIBRARIES_32}
     files |= {f"Windows/SysWOW64/{name}.exe": (folder / f"{program}.exe").read_bytes()
               for name, program in (("cmd", "cmd"), ("oeffnen", "oeffnen"), ("regsvr32", "regsvr32"), ("rundll32", "regsvr32"), ("msiexec", "msiexec"))}
     tools_32 = (folder / "werkzeuge.exe").read_bytes()
@@ -561,7 +564,7 @@ def build(selftest=False, measure=False):
     # Auch `Run` ist immer da, für den Benutzer legt ihn der Kernel an.
     files["Windows/Registry/Software/Microsoft/Windows/CurrentVersion/Run"] = {}
     # Installer lesen den Suchpfad von hier und hängen ihren Ordner an.
-    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme\0".encode("utf-16-le")
+    files["Windows/Registry/System/CurrentControlSet/Control/Session Manager/Environment/=Path"] = struct.pack("<I", 2) + "%SystemRoot%\\System32;C:\\Programme;C:\\Programme\\WindowsApps\\Namen\0".encode("utf-16-le")
     for view in ("", "WOW6432Node/"):
         for name, path in (("ProgramFilesDir", "C:\\Programme"), ("CommonFilesDir", "C:\\Programme\\Common Files")):
             files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/={name}"] = struct.pack("<I", 1) + f"{path}\0".encode("utf-16-le")
@@ -569,6 +572,8 @@ def build(selftest=False, measure=False):
         for name, value in WINDOWS.items():
             value = struct.pack("<II", 4, value) if isinstance(value, int) else struct.pack("<I", 1) + f"{value}\0".encode("utf-16-le")
             files[f"Windows/Registry/Software/{view}Microsoft/Windows NT/CurrentVersion/={name}"] = value
+        # Firefox builds a token out of this before it asks to be pinned to the taskbar. NyuOS needs no token, so the value is our own and nobody checks it.
+        files[f"Windows/Registry/Software/{view}Microsoft/Windows/CurrentVersion/AppModel/LimitedAccessFeatures/com.microsoft.windows.taskbar.pin/="] = struct.pack("<I", 1) + "NyuOS\0".encode("utf-16-le")
     if not selftest:
         # Eigene Programme zum Ausprobieren, liegen nicht im Repo.
         own = ROOT / "eigene"
@@ -806,13 +811,13 @@ def second_screen(port):
 
 
 def check_sound(path):
-    """Misst in Schritten von 10 ms, ob die drei Töne aus `sound.rs` in der Aufnahme sind: Höhe und Lautstärke je Seite. Liefert, was fehlt."""
+    """Misst in Schritten von 10 ms, ob die vier Töne aus `sound.rs` in der Aufnahme sind: Höhe und Lautstärke je Seite. Liefert, was fehlt."""
     data = Path(path).read_bytes()[44:]
     data = data[:len(data) // 1920 * 1920]
     values = struct.unpack(f"<{len(data) // 2}h", data)
     # Je Ton: links Hertz und Höhe, rechts dasselbe
-    wanted = {"WASAPI": ((400, 16384), None), "waveOut": (None, (800, 8000)), "PlaySound": ((1000, 16384), (1000, 16384))}
-    waves = {hertz: [cmath.exp(-2j * math.pi * hertz * at / 48000) for at in range(480)] for hertz in (400, 800, 1000)}
+    wanted = {"WASAPI": ((400, 16384), None), "waveOut": (None, (800, 8000)), "DirectSound": ((600, 8000), (600, 4000)), "PlaySound": ((1000, 16384), (1000, 16384))}
+    waves = {hertz: [cmath.exp(-2j * math.pi * hertz * at / 48000) for at in range(480)] for hertz in (400, 600, 800, 1000)}
     def is_tone(side, tone):
         power = sum(value * value for value in side) / 480
         if not tone:

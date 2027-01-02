@@ -5,6 +5,7 @@
 #![cfg_attr(not(test), no_std)]
 extern crate alloc;
 
+pub mod archive;
 pub mod cabinet;
 pub mod clean;
 pub mod deflate;
@@ -15,6 +16,7 @@ pub mod lzx;
 pub mod names;
 pub mod relocate;
 pub mod spots;
+pub mod stream;
 pub mod tags;
 pub mod templates;
 pub mod tiles;

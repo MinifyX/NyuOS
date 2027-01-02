@@ -28,7 +28,7 @@ Mich haben Programme genervt, also hab ich mir eigene gebaut. NyuOS ist dasselbe
 
 ## Was läuft
 
-- **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager und PuTTY
+- **Windows-Programme**, unverändert, mit 64 und 32 Bit. Darunter Notepad++, 7-Zip mit seinem Dateimanager, PuTTY, Git mit der Git Bash, Visual Studio Code mit seinem Terminal und VLC, das Filme mit Ton spielt. Discord kommt bis zu seinem Startfenster, angemeldet hat sich dort noch niemand
 - **Eine eigene Oberfläche** mit Fenstern, Taskleiste, Startmenü, Suche, Mitteilungen, Kontrollzentrum, eigenen Klängen und Einstellungen, scharf auf hochauflösenden Bildschirmen. Wer „Task-Manager“ oder „Paint“ sucht, landet beim passenden Programm von NyuOS
 - **Hell, gedämpft oder dunkel**, von Hand, nach Uhrzeit oder nach dem Sonnenstand. Browser und Webseiten machen mit, und der Hintergrund blendet vom Bild für den Tag in das für den Abend
 - **Bilder, die sich bewegen:** Mit Zauberstab, Pinsel und Füller malt man Effekte aufs Hintergrundbild und aufs Sperrbild. Das Wasser wogt, Schnee fällt, eine Linie leuchtet

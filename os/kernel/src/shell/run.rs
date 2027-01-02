@@ -111,11 +111,13 @@ fn find(text: &str, user: &User) -> Answer {
     let path = environment.split('\0').find_map(|line| line.strip_prefix("Path=")).unwrap_or("");
     for (name, rest) in cuts(full).into_iter().filter(|one| !one.0.is_empty() && !one.0.contains(['"', '*', '?', '<', '>', '|'])) {
         for place in places(name, &home, path) {
+            let place = crate::packages::behind_name(&place, &who).unwrap_or(place);
             if let Some(found) = kind(&place, &who).and_then(|folder| describe(&place, folder, name, rest, &who)) {
                 return Answer::Found(found);
             }
             for ending in ["com", "exe", "bat", "cmd"] {
                 let place = format!("{place}.{ending}");
+                let place = crate::packages::behind_name(&place, &who).unwrap_or(place);
                 if let Some(found) = kind(&place, &who).filter(|folder| !folder).and_then(|_| describe(&place, false, name, rest, &who)) {
                     return Answer::Found(found);
                 }

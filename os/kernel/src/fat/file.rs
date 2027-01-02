@@ -5,7 +5,7 @@ use crate::{delivery::Binding, memory::frames, scheduler::{self, Event, Mutex, M
     shield, trace::Link, virtio::{MAX_READ, SECTOR}};
 use alloc::{sync::Arc, vec::Vec};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::{Relaxed, SeqCst}};
-use nt::Status;
+use nt::{Status, FILE_MODE, FILE_SYNCHRONOUS_ALERT, FILE_SYNCHRONOUS_NONALERT};
 
 /// Größer dürfen Dateien nicht sein, die der Kernel am Stück braucht. Mehr gibt der Heap nicht her.
 const MAX_LOAD: usize = 2 * 1024 * 1024;
@@ -151,6 +151,8 @@ pub struct File {
     pub background: bool,
     /// Ohne eigene Stelle geöffnet. Nur solche Ordner nehmen einen Port an, ihre Meldungen verteilt `kernel32`.
     pub overlapped: bool,
+    /// How it was opened, as `FILE_MODE`
+    pub mode: u32,
     /// Wohin fertige Aufträge gemeldet werden, wenn die Datei im Hintergrund läuft
     pub binding: Mutex<Binding>,
     /// Gehört der, der sie geöffnet hat, zu einer Installation? Siehe `trace`
@@ -171,11 +173,12 @@ pub struct File {
 }
 
 impl File {
-    pub(super) fn new(volume: Arc<Volume>, node: Arc<Node>, opening: Opening, positioned: bool) -> Self {
+    pub(super) fn new(volume: Arc<Volume>, node: Arc<Node>, opening: Opening, options: u32) -> Self {
+        let positioned = options & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) != 0;
         let hint = SpinLock::new((node.epoch.load(Relaxed), 0, node.first.load(Relaxed)));
         let background = !positioned && !node.directory;
         let binding = Mutex::new(Binding::default());
-        File { volume, node, opening, hint, position: Mutex::new(0), background, overlapped: !positioned, binding, trace: None, grown: AtomicU32::new(0), ahead: Mutex::new(Ahead::default()), kept: AtomicBool::new(false), steady: false, quiet: false, written: AtomicBool::new(false), before: Mutex::new(None) }
+        File { volume, node, opening, hint, position: Mutex::new(0), background, overlapped: !positioned, mode: options & FILE_MODE, binding, trace: None, grown: AtomicU32::new(0), ahead: Mutex::new(Ahead::default()), kept: AtomicBool::new(false), steady: false, quiet: false, written: AtomicBool::new(false), before: Mutex::new(None) }
     }
 
     pub fn steady(mut self) -> Self {
@@ -185,7 +188,7 @@ impl File {
     /// Dieselbe Datei noch einmal zum Lesen, ohne jemanden zu stören: Sie lässt sich trotzdem löschen und ersetzen, danach gibt es hier
     /// nichts mehr zu lesen.
     pub fn silent(&self) -> File {
-        let mut file = File::new(self.volume.clone(), self.node.clone(), Opening::default(), true);
+        let mut file = File::new(self.volume.clone(), self.node.clone(), Opening::default(), FILE_SYNCHRONOUS_NONALERT);
         file.quiet = true;
         file
     }

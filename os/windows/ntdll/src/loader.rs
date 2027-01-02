@@ -604,13 +604,19 @@ fn real_name(name: &str) -> &str {
             | "uiautomationcore.dll" | "d3d11.dll" | "d3dcompiler_47.dll" | "dxgi.dll" | "audioses.dll" | "avrt.dll" | "dhcpcsvc.dll" | "dnsapi.dll"
             | "netapi32.dll" | "credui.dll" | "powrprof.dll" | "wtsapi32.dll" | "winmm.dll" | "rpcrt4.dll" | "rasapi32.dll" | "pdh.dll" | "tbs.dll"
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
-            | "imagehlp.dll" | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
+            | "imagehlp.dll" | "msdelta.dll" | "ndfapi.dll" | "tdh.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll"
+            | "xinput1_4.dll" | "xinput1_3.dll" | "xinput9_1_0.dll" | "dinput8.dll" | "qwave.dll" | "winscard.dll" | "xmllite.dll" | "dsound.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
+        // Pseudo consoles to take along. The one that comes with a program brings its own console, and that needs a driver of Windows.
+        "conpty.dll" => "sysmisc.dll",
         // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
         "shfolder.dll" => "shell32.dll",
-        _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
+        _ if name.starts_with("api-ms-win-shcore-scaling-") || name.starts_with("api-ms-win-ntuser-sysparams-") => "user32.dll",
+        // Groups of functions from `cfgmgr32` and from `shell32`
+        _ if name.starts_with("api-ms-win-devices-config-") => "sysmisc.dll",
+        _ if name.starts_with("api-ms-win-shcore-obsolete-") => "shell32.dll",
         _ if name.starts_with("api-ms-win-crt-") => "msvcrt.dll",
-        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
+        _ if name.starts_with("api-ms-win-security-") || name.starts_with("api-ms-win-service-") || name.starts_with("api-ms-win-core-registry-") => "advapi32.dll",
         _ if name.starts_with("api-ms-win-core-version-") || name.starts_with("api-ms-win-power-") => "sysmisc.dll",
         "combase.dll" => "ole32.dll",
         _ if name.starts_with("api-ms-win-core-winrt-") || name.starts_with("api-ms-win-core-com-") => "ole32.dll",
@@ -622,15 +628,39 @@ include!("../../numbers.rs");
 
 /// Das steht bei uns in der `kernel32`, unter Windows aber nur in der `kernelbase`. Wer in der `kernel32` danach fragt, darf es nicht finden:
 /// Programme erkennen daran, was für ein Windows sie vor sich haben.
-const ONLY_IN_BASE: [&str; 22] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
-    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
+const ONLY_IN_BASE: [&str; 23] = ["AppContainerFreeMemory", "AppContainerLookupMoniker", "AppContainerRegisterSid", "AppContainerUnregisterSid", "CompareObjectHandles",
+    "CreateAppContainerToken", "DeriveCapabilitySidsFromName", "IsApiSetImplemented", "MapViewOfFile3", "PathCchAppend", "PathCchCanonicalize", "PathCchCombine", "PathCchRemoveBackslash", "PathCchRemoveExtension",
     "PathCchRemoveFileSpec", "QueryInterruptTime", "QueryInterruptTimePrecise", "QueryUnbiasedInterruptTimePrecise", "UnmapViewOfFile2", "VirtualAlloc2",
     "WaitOnAddress", "WakeByAddressAll", "WakeByAddressSingle"];
 
 /// Diese kommen immer aus dem System, nie aus dem Ordner des Programms. Sonst käme eine dort abgelegte mit dessen Erlaubnis ins Netz.
-const PROTECTED: [&str; 39] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
+const PROTECTED: [&str; 40] = ["ntdll.dll", "kernel32.dll", "kernelbase.dll", "msvcrt.dll", "msvcp140.dll", "msvcp120.dll", "msvcp100.dll", "user32.dll", "gdi32.dll",
     "advapi32.dll", "shell32.dll", "shlwapi.dll", "ole32.dll", "oleaut32.dll", "comdlg32.dll", "comctl32.dll", "imm32.dll", "msctf.dll", "ws2_32.dll", "wsock32.dll", "riched20.dll", "winhttp.dll",
-    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
+    "crypt32.dll", "bcrypt.dll", "ncrypt.dll", "dwrite.dll", "d2d1.dll", "gdiplus.dll", "usp10.dll", "cabinet.dll", "msi.dll", "taskschd.dll", "msxml3.dll", "wininet.dll", "urlmon.dll", "secur32.dll", "mpr.dll", "mscoree.dll", "windowscodecs.dll", "sysmisc.dll"];
+
+/// Programs may bring their own Direct3D, for example one that runs on Vulkan. As on Windows, it then counts for everything in the process.
+const OWN_GRAPHICS: [&str; 3] = ["d3d11.dll", "d3d12.dll", "dxgi.dll"];
+/// Is such a library loaded already, or does it lie where this search looks before the system?
+fn brings_own(name: &str, search: Search) -> bool {
+    if !OWN_GRAPHICS.contains(&name) {
+        return false;
+    }
+    if find(name).is_some() {
+        return true;
+    }
+    if search.known || search.list.is_some() || system_first() {
+        return false;
+    }
+    let program = modules().next().filter(|_| search.places == 0 || search.places & PROGRAM != 0).map(|program| {
+        let path = &program.path[..program.path_length];
+        &path[..last_part(path)]
+    });
+    search.beside.into_iter().chain(program).any(|folder| {
+        let full: Vec<u16> = r"\??\".encode_utf16().chain(folder.iter().copied()).chain(name.encode_utf16()).collect();
+        let text = Text::new(&full);
+        unsafe { NtQueryAttributesFile(&Attributes::new(&text), &mut [0; 5]) == Status::SUCCESS }
+    })
+}
 
 /// Wo gesucht wird. Gilt auch für die Bibliotheken, die eine geladene selbst braucht.
 #[derive(Clone, Copy, Default)]
@@ -697,10 +727,12 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
         spelled += ".DLL";
     }
     let name = spelled.to_ascii_lowercase();
+    // This one comes from us even with the path of the program in front, see `real_name`.
+    let (name, short) = if name.ends_with("\\conpty.dll") { (String::from("conpty.dll"), 0) } else { (name, short) };
     // Mit vollem Pfad ins System gelten dieselben Namen, nur der Ordner des Programms zählt dann nicht.
     let system = [SYSTEM, LIBRARIES].iter().any(|folder| short == folder.len() && name[..short].eq_ignore_ascii_case(folder));
     let whole = if system { LIBRARIES.to_ascii_lowercase() + real_name(&name[short..]) } else { String::new() };
-    let real = if system { &whole } else if short == 0 { real_name(&name) } else { &name };
+    let real = if system { &whole } else if short == 0 && !brings_own(&name, search) { real_name(&name) } else { &name };
     let is_partial = short > 0 && !real.contains(':');
     // Heißt eine von uns anders, als das Programm denkt, zählt ihr eigener Name.
     let renamed = system.then(|| String::from(LIBRARIES) + if real[LIBRARIES.len()..] == name[short..] { &spelled[short..] } else { &real[LIBRARIES.len()..] });
@@ -1265,7 +1297,8 @@ pub unsafe extern "system" fn LdrGetDllHandle(_path: *const u16, _flags: *const 
         name += ".dll";
     }
     // Eine von uns heißt vielleicht anders, als das Programm denkt.
-    let real = real_name(&name[short..]);
+    let own = Some(&name[short..]).filter(|short| OWN_GRAPHICS.contains(short) && find(&name).is_some());
+    let real = own.unwrap_or_else(|| real_name(&name[short..]));
     match if real == &name[short..] { find(&name) } else { find(real) } {
         Some(module) => {
             *base = module.base;

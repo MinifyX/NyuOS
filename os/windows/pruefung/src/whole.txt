@@ -1,0 +1,11 @@
+Datei: 0 einzeln gleich true true true true, Rechte 12019f, Stelle 5, Art 20, Name true true, Länge true
+ 103 c0000004 104 80000005 true true true 108 80000005 true true true knapp 80000005 true true false
+nur Merkmale: 0 einzeln gleich true true true true, Rechte 100080, Stelle 0, Art 20, Name true true, Länge true
+ 103 c0000004 104 80000005 true true true 108 80000005 true true true knapp 80000005 true true false
+Ordner: 0 einzeln gleich true true true true, Rechte 100080, Stelle 0, Art 20, Name true true, Länge true
+ 103 c0000004 104 80000005 true true true 108 80000005 true true true knapp 80000005 true true false
+Wie geöffnet: 20/4 0/4 22/4 24/4 20/4 20/4 2/4 28/4, zu klein c0000004
+Pipes: 20/4 0/4 0/4 20/4 true true true true true true, namenlos 20/4 20/4
+Laufwerk 1: 0 true, 23 c0000004, 24 wie erwartet true true true
+Laufwerk 5: 0 true, 15 c0000004, 16 wie erwartet true true true
+Platz: 0 32 true true true, zu klein c0000004

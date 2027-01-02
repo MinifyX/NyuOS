@@ -340,6 +340,8 @@ fn name_place(app: &App) -> Option<Rect> {
 fn card_size(app: &App) -> Option<(i32, i32)> {
     match app.overlay() {
         Some(Overlay::Question) => Some((540, 262)),
+        Some(Overlay::Locked) => Some((view::LOCKED_WIDTH, app.locked_height())),
+        Some(Overlay::Packing) => Some((view::PACKING_WIDTH, app.packing_height())),
         Some(Overlay::Report) => Some((560, app.report_height())),
         _ => app.job.as_ref().filter(|_| app.desk.as_ref().is_some_and(|desk| unsafe { GetTickCount64() } - desk.since > SHORT)).map(|_| app.job_card()),
     }
@@ -370,6 +372,11 @@ unsafe fn show_card(window: u64, card: u64) {
             SetForegroundWindow(card);
             SetFocus(card);
         }
+    }
+    for (which, _) in ON_CARD {
+        let place = app.card_place(size(card), which);
+        let area = place.unwrap_or_default();
+        SetWindowPos(app.fields[which], 0, area.left, area.top, area.width(), area.height(), if place.is_some() { 0x54 } else { 0x97 });
     }
     repaint(card);
 }
@@ -487,7 +494,7 @@ pub fn allows(action: Action) -> bool {
     matches!(action, Action::Label(_) | Action::Row(..) | Action::Space(_) | Action::Open | Action::OpenWith | Action::Copy | Action::Cut | Action::Paste | Action::CopyPath | Action::Rename
         | Action::Delete | Action::Destroy | Action::Undo | Action::NewFolder | Action::NewFile | Action::Fresh(_) | Action::Templates | Action::Refresh | Action::SelectAll | Action::Invert | Action::Empty
         | Action::PasteInto | Action::Zip | Action::Resize | Action::Extract | Action::Link | Action::Console | Action::RunAsAdmin | Action::RunAsAgent | Action::Properties | Action::With(_) | Action::Send(_) | Action::Extra(_)
-        | Action::NewWindow | Action::Pause | Action::Stop | Action::Unfold | Action::Answer(_) | Action::All | Action::Close | Action::Again | Action::Admin)
+        | Action::NewWindow | Action::Pause | Action::Stop | Action::Unfold | Action::Answer(_) | Action::All | Action::Secret | Action::ShowSecret | Action::KeepSecret | Action::Unlock | Action::LeaveLocked | Action::PackWith | Action::PackName | Action::PackAgain | Action::PackSeven(_) | Action::PackLocked | Action::PackNames | Action::PackGo | Action::PackLeave | Action::Close | Action::Again | Action::Admin)
 }
 
 unsafe extern "system" fn name_proc(window: u64, message: u32, first: u64, second: i64) -> i64 {
@@ -532,10 +539,13 @@ unsafe extern "system" fn card_proc(window: u64, message: u32, first: u64, secon
         // Schließen heißt abbrechen oder zur Kenntnis genommen.
         0x10 => act(desk, match app.overlay() {
             Some(Overlay::Question) => Action::Answer(3),
+            Some(Overlay::Locked) => Action::LeaveLocked,
+            Some(Overlay::Packing) => Action::PackLeave,
             Some(_) => Action::Close,
             None => Action::Stop,
         }),
         0x100 if app.overlay().is_some() => overlay_key(desk, first as u32),
+        0x111 if on_card(first) => secret_told(desk, first, first >> 16),
         0x200 => {
             let hot = hit(app);
             if app.hot != hot {
@@ -577,7 +587,7 @@ pub unsafe fn run(module: u64) -> u32 {
         return 5; // ERROR_ACCESS_DENIED
     }
     let naming = CreateWindowExW(0, wide(NAME_CLASS).as_ptr(), null(), 0x8000_0000, 0, 0, 100, 25, window, 0, module, 0);
-    let card = CreateWindowExW(0, wide(CARD_CLASS).as_ptr(), wide(NAME).as_ptr(), 0x80c8_0000, 0, 0, 460, 100, 0, 0, module, 0);
+    let card = CreateWindowExW(0, wide(CARD_CLASS).as_ptr(), wide(NAME).as_ptr(), 0x82c8_0000, 0, 0, 460, 100, 0, 0, module, 0);
     for one in [naming, card] {
         SetWindowLongPtrW(one, -21, window as i64);
     }
@@ -589,6 +599,10 @@ pub unsafe fn run(module: u64) -> u32 {
     disk::spawn(Box::new(|| _ = disk::WNetRestoreConnectionW(0, null())));
     let Some(app) = app(window) else { return 1 };
     app.fields[RENAME] = field;
+    for (which, _) in ON_CARD {
+        app.fields[which] = card_field(card, which);
+    }
+    let typing = app.fields;
     let mut desk = Desk::new();
     (desk.naming, desk.card) = (naming, card);
     desk.look_around(window);
@@ -604,7 +618,7 @@ pub unsafe fn run(module: u64) -> u32 {
             if message[1] as u32 == 0x12 {
                 return 0;
             }
-            if message[1] as u32 == 0x100 && message[0] == field && field_key(window, field, message[2] as u32) {
+            if message[1] as u32 == 0x100 && message[0] != 0 && typing.contains(&message[0]) && field_key(window, message[0], message[2] as u32) {
                 continue;
             }
             TranslateMessage(&message);

@@ -9,12 +9,12 @@ pub const OVERLAPPED_FLAG: u32 = 0x4000_0000;
 const FIRST: u32 = 0x8_0000;
 const WAIT_FOREVER: u32 = u32::MAX;
 
-/// Der Teil hinter `\\.\pipe\`, auch mit / geschrieben
+/// What follows `\\.\pipe\`, `\\?\pipe\` or `\??\pipe\`, also written with /
 pub fn name_of(name: &[u16]) -> Option<&[u16]> {
     let (start, rest) = name.split_at_checked(9)?;
     let fits = |c: u16, wanted: u8| c == wanted.into() || wanted == b'\\' && c == b'/'.into()
         || wanted.is_ascii_lowercase() && c == wanted.to_ascii_uppercase().into();
-    start.iter().zip(*br"\\.\pipe\").all(|(&c, wanted)| fits(c, wanted)).then_some(rest)
+    [br"\\.\pipe\", br"\\?\pipe\", br"\??\pipe\"].into_iter().any(|all| start.iter().zip(all).all(|(&c, &wanted)| fits(c, wanted))).then_some(rest)
 }
 fn path(name: &[u16]) -> Vec<u16> {
     r"\??\pipe\".encode_utf16().chain(name.iter().copied()).collect()
@@ -211,6 +211,10 @@ pub unsafe extern "system" fn GetNamedPipeClientProcessId(pipe: u64, target: *mu
 }
 
 unsafe fn wait(name: &[u16], timeout: u32) -> i32 {
+    // Only here the name has to begin with `\\.\`.
+    if name_of(name).is_some() && name[2] != b'.'.into() {
+        return fail(161); // ERROR_BAD_PATHNAME
+    }
     let Some(name) = name_of(name).filter(|name| !name.is_empty() && name.len() <= 256) else { return fail(123) };
     let full = path(&[]);
     let text = Text::new(&full);

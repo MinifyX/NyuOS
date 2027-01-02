@@ -16,12 +16,15 @@ const NOT_READY: u32 = 21; // Laufwerk oder Anschluss ist nicht da
 missing! {
     // Was im Heap eines Programms liegt, zählt niemand mit.
     i32 = 0, ERROR_NOT_SUPPORTED => Heap32ListFirst(2) Heap32ListNext(2) Heap32First(3) Heap32Next(1);
+    // Snapshots of a whole program. They say what went wrong in their answer.
+    u32 = ERROR_NOT_SUPPORTED, ERROR_NOT_SUPPORTED => PssCaptureSnapshot(4) PssFreeSnapshot(2) PssQuerySnapshot(4) PssWalkSnapshot(5) PssWalkMarkerCreate(2) PssWalkMarkerFree(1)
+        PssWalkMarkerSeekToBeginning(1);
     // Abgestürzte Programme neu starten
     u32 = 0x8000_4005, ERROR_NOT_SUPPORTED => RegisterApplicationRestart(2) UnregisterApplicationRestart(0);
     u32 = 0x8007_0490, ERROR_NOT_SUPPORTED => GetApplicationRestartSettings(4);
     u32 = 0x8000_4001, ERROR_NOT_SUPPORTED => WerRegisterRuntimeExceptionModule(2) WerUnregisterRuntimeExceptionModule(2);
-    // Eigenschaften eines Threads oder Programms wie Stromsparen, und Aufräumen im Heap
-    i32 = 0, ERROR_NOT_SUPPORTED => SetThreadInformation(4) GetThreadInformation(4) SetProcessInformation(4) GetProcessInformation(4);
+    // Eigenschaften eines Programms wie Stromsparen, die eines Threads stehen in `inspect`, und Aufräumen im Heap
+    i32 = 0, ERROR_NOT_SUPPORTED => SetProcessInformation(4) GetProcessInformation(4);
     // Schattenstapel nutzen wir nicht. Daten ausführen darf ohnehin kein Programm, das lässt sich nicht ändern.
     i32 = 0, 0 => IsUserCetAvailableInEnvironment(1);
     i32 = 0, ERROR_NOT_SUPPORTED => SetProcessDEPPolicy(1);
@@ -39,8 +42,6 @@ missing! {
     i32 = 0, 6 => PowerSetRequest(2) PowerClearRequest(2);
     // Register eines 32-Bit-Threads, aus einem 64-Bit-Programm heraus
     i32 = 0, ERROR_NOT_SUPPORTED => Wow64GetThreadContext(2) Wow64SetThreadContext(2);
-    // Aufträge ohne `Overlapped` bricht nichts ab, das meldet Windows genauso, wenn es keinen gibt.
-    i32 = 0, 1168 => CancelSynchronousIo(1);
     // Speicher vergessen, ohne ihn zurückzugeben. Der Fehler ist auch das Ergebnis.
     u32 = ERROR_NOT_SUPPORTED, ERROR_NOT_SUPPORTED => DiscardVirtualMemory(2) OfferVirtualMemory(3) ReclaimVirtualMemory(2);
     // Fremde Programme überwachen und anhalten, wie es ein Debugger tut. Browser brauchen das nur für Berichte über Abstürze.

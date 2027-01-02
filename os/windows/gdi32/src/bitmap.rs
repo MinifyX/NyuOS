@@ -59,6 +59,17 @@ impl Bitmap {
         (bitmap.dib, bitmap.is_plain) = (Some(unsafe { Dib::new(format, header, 0, 0) }?), true);
         Some(bitmap)
     }
+    /// Over memory of somebody else. `whole` points fit into a line there, perhaps more than belong to the picture.
+    pub fn lent(dib: Box<Dib>, whole: i32) -> Option<Self> {
+        let (width, height) = (dib.header.width, dib.header.height);
+        let mut bitmap = if dib.format.is_own() {
+            Bitmap { width: whole, height, logical: (width, height), scale: Scale::ONE, bits: dib.bits.cast(), flipped: false, dib: None, is_plain: false, dimension: (0, 0) }
+        } else {
+            Self::new(width, height)?
+        };
+        bitmap.dib = Some(dib);
+        Some(bitmap)
+    }
     pub fn depth(&self) -> u32 {
         self.dib.as_ref().map_or(32, |dib| dib.format.depth())
     }
@@ -190,13 +201,13 @@ pub struct Info {
     pub size: u32,
     pub width: i32,
     pub height: i32,
-    planes: u16,
-    depth: u16,
+    pub planes: u16,
+    pub depth: u16,
     pub compression: u32,
-    image_size: u32,
-    resolution: [i32; 2],
+    pub image_size: u32,
+    pub resolution: [i32; 2],
     pub used: u32,
-    important: u32,
+    pub important: u32,
 }
 /// Größe von BITMAPCOREHEADER
 const OLD: u32 = 12;

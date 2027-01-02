@@ -32,6 +32,8 @@ pub const RELOCATABLE: u32 = 1 << 11;
 pub const CONTROL: u32 = 1 << 12;
 /// Nicht an älteren Schreibzugriffen vorbei lesen, siehe `cpu::confine`
 pub const STORES: u32 = 1 << 13;
+/// Single threads may take themselves out of [`CODE`], see `Thread::may_make_code`.
+pub const CODE_BY_THREAD: u32 = 1 << 14;
 /// Keine Regel: Er hat Fenster und Ähnliches schon benutzt.
 const USED: u32 = 1 << 31;
 /// Das gilt auch für alles, was so ein Programm startet.
@@ -70,10 +72,13 @@ impl Rules {
         let mut rules = self.0.load(Relaxed) & INHERITED | if children == 1 { CHILDREN } else { 0 };
         for (at, rule) in [(2, RELOCATE), (6, HANDLES), (7, WINDOWS), (8, HOOKS), (9, CODE), (11, SYSTEM_ONLY), (12, FONTS), (13, REMOTE), (14, LOW),
             (15, SYSTEM_FIRST)] {
-            // Die dritte Möglichkeit erlaubt bei Windows noch Ausnahmen. Hier gilt die Regel dann ganz.
+            // Die dritte Möglichkeit erlaubt bei Windows noch Ausnahmen. Hier gilt die Regel dann ganz, nur für neuen Code gibt es sie auch.
             if matches!(value(0, at), 1 | 3) {
                 rules |= rule;
             }
+        }
+        if value(0, 9) == 3 {
+            rules |= CODE_BY_THREAD;
         }
         if value(0, 2) == 3 {
             rules |= RELOCATABLE;
@@ -89,7 +94,7 @@ impl Rules {
     /// Welche Bits einer Regel für was stehen. Was sich nicht setzen lässt, fehlt.
     fn bits(policy: u32) -> Option<&'static [u32]> {
         Some(match policy {
-            POLICY_CODE => &[CODE],
+            POLICY_CODE => &[CODE, CODE_BY_THREAD],
             POLICY_HANDLES => &[HANDLES, HANDLES],
             POLICY_WINDOWS => &[WINDOWS],
             POLICY_EXTENSIONS => &[HOOKS],
@@ -117,6 +122,15 @@ impl Rules {
         let bits = Self::bits(policy).ok_or(Status::INVALID_PARAMETER)?;
         if flags >> bits.len() != 0 || policy == POLICY_HANDLES && !matches!(flags, 0 | 3) {
             return Err(Status::INVALID_PARAMETER);
+        }
+        // The exception alone means nothing. It can go again, but where the rule already holds without it, it cannot come.
+        if policy == POLICY_CODE {
+            if flags == 2 {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            let wanted = [0, CODE, 0, CODE | CODE_BY_THREAD][flags as usize];
+            let fits = |old: u32| old & CODE == 0 || wanted & CODE != 0 && wanted & !old & CODE_BY_THREAD == 0;
+            return self.0.try_update(Relaxed, Relaxed, |old| fits(old).then_some(old & !CODE_BY_THREAD | wanted)).map(|_| ()).map_err(|_| Status::ACCESS_DENIED);
         }
         let wanted = bits.iter().enumerate().filter(|(at, _)| flags >> at & 1 != 0).fold(0, |all, (_, &rule)| all | rule);
         if bits.iter().any(|&rule| self.has(rule) && wanted & rule == 0) {

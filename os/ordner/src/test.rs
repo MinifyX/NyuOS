@@ -16,6 +16,8 @@ struct Memory {
     room: Option<usize>,
     no_bin: bool,
     renewed: Vec<String>,
+    /// All archives need this.
+    password: Option<String>,
 }
 impl Memory {
     fn new(all: &[(&str, Option<&str>)]) -> Self {
@@ -149,7 +151,7 @@ impl Disk for Memory {
         }
         Ok(())
     }
-    fn pack(&mut self, all: &[Packed], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
+    fn pack(&mut self, all: &[Packed], to: &[u16], _: bool, _: Option<&Lock>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
         self.change()?;
         let mut file = Bytes(Vec::new());
         let mut writer = Writer::new(&mut file);
@@ -167,7 +169,15 @@ impl Disk for Memory {
         self.all.insert(text(to), Some(file.0));
         Ok(Vec::new())
     }
-    fn unpack(&mut self, from: &[u16], to: &[u16], go: Go) -> Result<Vec<(Path, u32)>, u32> {
+    fn unpack(&mut self, from: &[u16], to: &[u16], password: Option<&[u8]>, go: Go) -> Result<Vec<(Path, u32)>, u32> {
+        if let Some(right) = &self.password {
+            if password != Some(right.as_bytes()) {
+                // Like an archive where it only shows after the first file
+                self.change()?;
+                self.all.insert(format!(r"{}\halb.txt", text(to)), Some(Vec::new()));
+                return Err(if password.is_some() { WRONG } else { LOCKED });
+            }
+        }
         let mut file = Bytes(self.all[&text(from)].clone().unwrap());
         for item in crate::zip::list(&mut file).map_err(|_| 1392u32)? {
             let path = join(to, &item.name);
@@ -535,7 +545,7 @@ impl Control for Until {
 #[test]
 fn archives() {
     let start = Memory::new(&[(r"C:\a", None), (r"C:\a\b", None), (r"C:\a\b\eins.txt", Some("eins")), (r"C:\a\leer", None), (r"C:\zwei.txt", Some("zwei"))]);
-    let pack = Task::Pack { from: vec![units(r"C:\a"), units(r"C:\zwei.txt")], to: units(r"C:\a.zip") };
+    let pack = Task::Pack { from: vec![units(r"C:\a"), units(r"C:\zwei.txt")], to: units(r"C:\a.zip"), lock: None };
     let mut disk = start.clone();
     let packed = run(&mut disk, &mut Until(u32::MAX), &pack);
     assert!(packed.failed.is_empty() && packed.made == [units(r"C:\a.zip")], "{packed:?}");
@@ -565,6 +575,37 @@ fn archives() {
             assert!(!outcome.made.is_empty() || disk.all == before.all && !outcome.failed.is_empty(), "{at}: {:?}", disk.all.keys());
         }
     }
+}
+#[test]
+fn archives_with_password() {
+    /// Tries these one after the other, then gives up.
+    struct Tries(Vec<&'static str>, Vec<u32>);
+    impl Control for Tries {
+        fn go(&mut self, _: &[u16], _: &Progress) -> bool {
+            true
+        }
+        fn ask(&mut self, _: &Clash) -> Choice {
+            Choice::Skip
+        }
+        fn password(&mut self, _: &[u16], error: u32) -> Result<krypto::Secret, u32> {
+            self.1.push(error);
+            if self.0.is_empty() { Err(STOPPED) } else { Ok(krypto::Secret::new(self.0.remove(0).as_bytes())) }
+        }
+    }
+    let mut disk = Memory::new(&[(r"C:\zwei.txt", Some("zwei"))]);
+    run(&mut disk, &mut Until(u32::MAX), &Task::Pack { from: vec![units(r"C:\zwei.txt")], to: units(r"C:\a.zip"), lock: None });
+    disk.password = Some("Seestern7".into());
+    let (before, task) = (disk.clone(), Task::Unpack(units(r"C:\a.zip")));
+    let mut tries = Tries(vec!["falsch", "Seestern7"], Vec::new());
+    let good = run(&mut disk, &mut tries, &task);
+    assert!(good.failed.is_empty() && !good.stopped && tries.1 == [LOCKED, WRONG] && get(&disk, r"C:\a\zwei.txt") == Some("zwei"), "{good:?}");
+    assert_eq!(disk.all.len(), before.all.len() + 2);
+    // Given up, or nobody there to ask: everything is as before.
+    let mut disk = before.clone();
+    let given_up = run(&mut disk, &mut Tries(vec!["falsch"], Vec::new()), &task);
+    assert!(given_up.stopped && given_up.failed.is_empty() && disk.all == before.all);
+    let alone = run(&mut disk, &mut Until(u32::MAX), &task);
+    assert!(alone.failed == [(units(r"C:\a.zip"), LOCKED)] && disk.all == before.all);
 }
 #[test]
 fn photos() {

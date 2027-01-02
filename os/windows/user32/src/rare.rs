@@ -182,10 +182,14 @@ refuse! {
     // Wo ein Stift oder Finger im Fenster eines anderen Programms gerade ist
     NOT_SUPPORTED => i32 = 0 => GetPointerInputTransform(3);
     // Mäuse und Tastaturen einzeln unterscheiden
-    NOT_SUPPORTED => i32 = 0 => RegisterRawInputDevices(3);
+    NOT_SUPPORTED => i32 = 0 => RegisterRawInputDevices(3) EnableMouseInPointer(1);
+    // The mouse keeps its own messages.
+    0 => i32 = 0 => IsMouseInPointerEnabled(0);
     NOT_SUPPORTED => u32 = u32::MAX => GetRawInputDeviceList(3) GetRawInputData(5) GetRawInputDeviceInfoA(4) GetRawInputDeviceInfoW(4);
     // Meldungen über Geräte und Strom, und was in fremden Fenstern geschieht
     NOT_SUPPORTED => u64 = 0 => RegisterDeviceNotificationW(3) RegisterPowerSettingNotification(3) RegisterSuspendResumeNotification(2) SetWinEventHook(7);
+    // The window for switching between programs belongs to the kernel, no program ever has a handle to it.
+    INVALID_HANDLE => i32 = 0 => GetAltTabInfoW(5) GetAltTabInfoA(5);
     0 => u64 = 0 => DefRawInputProc(3);
     INVALID_HANDLE => i32 = 0 => UnregisterDeviceNotification(1) UnregisterPowerSettingNotification(1) UnregisterSuspendResumeNotification(1) UnhookWinEvent(1) UnloadKeyboardLayout(1);
     // Andere Programme erreicht hier niemand.
@@ -205,5 +209,15 @@ refuse! {
 /// Ob ein Fenster hängt, sieht nur der Kernel, und der verrät es fremden Programmen nicht. Er fragt selbst, wenn jemand es schließen will.
 #[bridge::export]
 pub extern "system" fn IsHungAppWindow(_window: u64) -> i32 {
+    0
+}
+/// None can be registered, so the list is always empty.
+#[bridge::export]
+pub unsafe extern "system" fn GetRegisteredRawInputDevices(_devices: *mut u8, count: *mut u32, _size: u32) -> u32 {
+    if count.is_null() {
+        set_last_error(87);
+        return u32::MAX;
+    }
+    count.write(0);
     0
 }

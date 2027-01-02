@@ -96,6 +96,11 @@ impl Converter {
         let format = self.format;
         self.turner.turn(bytes.chunks_exact(format.frame()).map(|frame| down(frame, format)), |pair| pair.map(short))
     }
+    /// From now on the values come at another rate, without a gap in between.
+    pub fn set_rate(&mut self, rate: u32) {
+        self.format.rate = rate;
+        self.turner.set_rate(rate);
+    }
 }
 /// Vom Kernel zum Programm
 pub struct Giver {
@@ -118,6 +123,15 @@ impl Turner {
     fn new(from: u32, to: u32) -> Self {
         let same = from == to;
         Turner { from, to, weights: if same { Vec::new() } else { weights(from, to) }, old: if same { Vec::new() } else { vec![[0.0; 2]; HALF] }, between: 0 }
+    }
+    fn set_rate(&mut self, from: u32) {
+        if self.from == from {
+            return;
+        }
+        if self.weights.is_empty() {
+            self.old = vec![[0.0; 2]; HALF];
+        }
+        (self.from, self.weights) = (from, weights(from, self.to));
     }
     fn turn<T>(&mut self, pairs: impl Iterator<Item = [f32; 2]>, form: impl Fn([f32; 2]) -> T) -> Vec<T> {
         if self.weights.is_empty() {

@@ -71,7 +71,7 @@ impl Desktop {
     }
     /// Dieser Tab, egal in welchem Fenster. Ist er schon zu, gibt es ihn nicht mehr, und wer in keinem läuft, hat auch keinen.
     pub fn terminal(&mut self, tab: Option<u32>) -> Option<&mut Terminal> {
-        core::iter::once(&mut self.console).chain(&mut self.consoles).flat_map(|console| &mut console.terminals).find(|terminal| Some(terminal.tab.number) == tab)
+        core::iter::once(&mut self.console).chain(&mut self.consoles).flat_map(|console| &mut console.terminals).chain(&mut self.unseen).find(|terminal| Some(terminal.tab.number) == tab)
     }
     fn swap_console(&mut self, id: u32) {
         if let Some(other) = self.consoles.iter_mut().find(|console| console.window == id) {
@@ -469,10 +469,40 @@ pub fn close_tab(tab: u32) {
     with(|desktop| desktop.with_tab(tab, |desktop, at| desktop.close_tab(at)));
 }
 pub fn name_tab(tab: u32, title: String) {
-    with(|desktop| desktop.with_tab(tab, |desktop, at| {
+    with(|desktop| if let Some(terminal) = desktop.unseen.iter_mut().find(|terminal| terminal.tab.number == tab) {
+        terminal.tell(&alloc::format!("\u{1b}]0;{title}\u{7}"));
+        terminal.title = title;
+    } else { desktop.with_tab(tab, |desktop, at| {
         desktop.console.terminals[at].title = title;
         desktop.name_console();
-    }));
+    }) });
+}
+/// A tab for a pseudo console with this many columns and rows
+pub fn add_unseen(tab: &Arc<Tab>, size: [u32; 2]) -> bool {
+    let mut terminal = Terminal::new((0, 0), tab.clone());
+    terminal.fit(size);
+    with(|desktop| desktop.unseen.push(terminal)).is_some()
+}
+pub fn resize_unseen(tab: u32, size: [u32; 2]) {
+    with(|desktop| if let Some(terminal) = desktop.unseen.iter_mut().find(|terminal| terminal.tab.number == tab) {
+        terminal.fit(size);
+    });
+}
+/// `keep`: The line with the cursor stays, and it is the first now. Whoever shows it has done the same.
+pub fn clear_unseen(tab: u32, keep: bool) {
+    with(|desktop| if let Some(terminal) = desktop.unseen.iter_mut().find(|terminal| terminal.tab.number == tab) {
+        if keep { terminal.keep_line() } else { terminal.clear() }
+    });
+}
+/// The cursor of a pseudo console is here now.
+pub fn place_unseen(tab: u32, place: [u32; 2]) {
+    with(|desktop| if let Some(terminal) = desktop.unseen.iter_mut().find(|terminal| terminal.tab.number == tab) {
+        (terminal.x, terminal.y) = ((place[0] as usize).min(terminal.columns - 1), (place[1] as usize).min(terminal.rows - 1));
+    });
+}
+pub fn remove_unseen(tab: u32) {
+    // Only after the lock: the last handle to a process may hang on it.
+    let _old = with(|desktop| desktop.unseen.iter().position(|terminal| terminal.tab.number == tab).map(|at| desktop.unseen.remove(at)));
 }
 /// Jemand anderes sitzt jetzt hier. Alles in der Konsole endet, und der Nächste bekommt einen leeren Tab.
 pub fn empty_console() {

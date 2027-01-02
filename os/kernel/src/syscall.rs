@@ -6,12 +6,12 @@
 //! Handle und werden bei jedem Aufruf neu geprüft.
 #![allow(non_upper_case_globals)] // Namen der Aufrufe wie bei NT
 use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocation, rules, clipboard, clock, console, cpu, devices, delivery::{self, Delivery}, desktop, events, fat, firewall, history, shield, interrupts::Frame, layouts, input, inspect, job::{self, Job}, memory::{frames, tlb, paging::Rights, section::Section, space::{Look, Reach, Space, State, GRANULARITY},
-    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, process::{self, check_memory,
+    user::{self, read, write, Fetch}, PAGE}, network::{self, requests::Order}, packages, object::{self, Completion, Mutant, Object, Slot}, pe, registry, pipe, pseudo::Pseudo, process::{self, check_memory,
     Plan, Process, Thread}, random, rights, scheduler::{self, Event, FOREVER, REALTIME}, security::{self, Sid, Token}, services, shares, sound, station::{self, Chosen, Desk}, time::{self, SystemTime}, timer::Timer};
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
 use core::{fmt::Write, sync::atomic::Ordering::Relaxed};
-use nt::{access::*, afd::*, agent::*, hearing::HEAR_LIST, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
+use nt::{access::*, afd::*, agent::*, hearing::{HEAR_LIST, HEAR_SOUND}, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
 
 mod share;
 
@@ -141,6 +141,9 @@ impl Call<'_> {
     }
     fn get_ear(&self, handle: u64) -> Result<Arc<sound::ear::Ear>, Status> {
         self.get(handle, FILE_READ_DATA, |o| if let Object::Ear(ear) = o { Some(ear) } else { None })
+    }
+    fn get_pseudo(&self, handle: u64) -> Result<Arc<Pseudo>, Status> {
+        self.get(handle, 0, |o| if let Object::Pseudo(pseudo) = o { Some(pseudo) } else { None })
     }
     fn get_event(&self, handle: u64, access: u32) -> Result<Arc<Event>, Status> {
         self.get(handle, access, |o| if let Object::Event(e) = o { Some(e) } else { None })
@@ -582,7 +585,7 @@ impl Call<'_> {
             NtMapViewOfSection => {
                 let [section, process, base, zero_bits, _commit, offset, size, inherit, kind, protection] = self.arguments()?;
                 // 1 = an Kindprozesse weitergeben, 2 = nicht. Beides heißt hier nicht.
-                if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) {
+                if zero_bits != 0 || !matches!(inherit as u32, 1 | 2) || kind as u32 & MEM_REPLACE_PLACEHOLDER != 0 {
                     return Err(Status::INVALID_PARAMETER);
                 }
                 self.map_section([section, process, base, offset, size], kind as u32, protection as u32, None)
@@ -885,6 +888,13 @@ impl Call<'_> {
                     }
                     return self.hand_over(&start[..word as usize], buffer, length as u32, needed);
                 }
+                if class as u32 == THREAD_DYNAMIC_CODE {
+                    if length as u32 != 4 {
+                        return Err(Status::INFO_LENGTH_MISMATCH);
+                    }
+                    let makes = self.get_thread(handle, THREAD_QUERY_INFORMATION)?.makes_code.load(Relaxed);
+                    return self.hand_over(&u32::from(makes).to_le_bytes(), buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }
@@ -1156,6 +1166,8 @@ impl Call<'_> {
                     match (action as u32, value) {
                         (SOUND_RUN, 0 | 1) => ear.run(value != 0, self.process()),
                         (SOUND_FORGET, 0) => ear.forget()?,
+                        (SOUND_RAW, 0 | 1) if firewall::is_settings(self.process()) => ear.set_raw(value != 0),
+                        (SOUND_RAW, 0 | 1) => return Err(Status::ACCESS_DENIED),
                         (SOUND_EVENT, 0) => ear.set_event(None),
                         (SOUND_EVENT, _) => ear.set_event(Some(self.get_event(value, EVENT_MODIFY_STATE)?)),
                         _ => return Err(Status::INVALID_PARAMETER),
@@ -1196,8 +1208,11 @@ impl Call<'_> {
                 if self.who()?.is_confined() {
                     return Err(Status::ACCESS_DENIED);
                 }
-                if action == HEAR_LIST {
-                    let text = user.map(hearing::list).unwrap_or_default();
+                if matches!(action, HEAR_LIST | HEAR_SOUND) {
+                    let text = match action {
+                        HEAR_LIST => user.map(hearing::list).unwrap_or_default(),
+                        _ => hearing::sound(self.process())?,
+                    };
                     write(needed, text.len() as u32)?;
                     if text.len() > length {
                         return Err(Status::BUFFER_TOO_SMALL);
@@ -1450,6 +1465,16 @@ impl Call<'_> {
                     TRAY_DROP if desktop::tray::drop_icon(own, window, id) => {}
                     TRAY_FOCUS if desktop::tray::focus(own) => {}
                     TRAY_PLACE => write(place, desktop::tray::place(own, window, id).ok_or(Status::NOT_FOUND)?)?,
+                    TRAY_PINNED => {
+                        let [pinned, allowed] = desktop::pins::look_up(self.process());
+                        write(place, [i32::from(pinned), i32::from(allowed), 0, 0])?;
+                    }
+                    TRAY_PIN => {
+                        // First the address, the answer would be lost otherwise.
+                        write(place, [0i32; 4])?;
+                        write(place, [i32::from(desktop::pins::ask(self.process())?), 0, 0, 0])?;
+                    }
+                    TRAY_NAME => desktop::pins::name(self.process(), read_title(tip)?)?,
                     TRAY_DROP | TRAY_FOCUS => return Err(Status::NOT_FOUND),
                     _ => return Err(Status::INVALID_PARAMETER),
                 }
@@ -2182,7 +2207,7 @@ impl Call<'_> {
         let [handle, address, buffer, size, count] = self.arguments()?;
         let (process, granted) = self.get_process_granted(handle, PROCESS_VM_WRITE)
             .or_else(|status| self.tell_done((0, status), count).and(Err(status)))?;
-        let code = granted & PROCESS_VM_OPERATION != 0 && !self.process().rules.has(rules::CODE);
+        let code = granted & PROCESS_VM_OPERATION != 0 && self.thread.may_make_code();
         if process.space.lock().is_none() {
             return Err(Status::PROCESS_IS_TERMINATING);
         }
@@ -2447,6 +2472,7 @@ impl Call<'_> {
             State::Committed if region.image => (MEM_COMMIT, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             State::Reserved if region.image => (MEM_RESERVE, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             _ if region.mapped => (MEM_COMMIT, MEM_MAPPED, PAGE_READWRITE),
+            State::Reserved if region.vacant => (MEM_RESERVE, MEM_PRIVATE, PAGE_NOACCESS),
             State::Reserved => (MEM_RESERVE, MEM_PRIVATE, PAGE_READWRITE),
             State::Committed => (MEM_COMMIT, MEM_PRIVATE, PAGE_READWRITE),
         };
@@ -2944,6 +2970,23 @@ impl Call<'_> {
         use nt::console::*;
         let [handle, output, mode, state] = self.arguments()?;
         let (output, mode) = (output as u32, mode as u32);
+        let size = [mode & 0xffff, mode >> 16];
+        if output == PSEUDO_NEW {
+            let pipe = |handle, access| self.get(handle, access, |object| if let Object::Pipe(end) = object { Some(end) } else { None });
+            let [low, high, flags]: [u32; 3] = read(state)?;
+            let pipes = [pipe(handle, FILE_READ_DATA)?, pipe(u64::from(low) | u64::from(high) << 32, FILE_WRITE_DATA)?];
+            check_memory()?;
+            return self.give(self.process(), state, Object::Pseudo(Arc::new(Pseudo::new(size, pipes, flags & 1 != 0)?)), FILE_ALL);
+        }
+        if matches!(output, PSEUDO_SIZE | PSEUDO_RELEASE | PSEUDO_CLEAR) {
+            let pseudo = self.get_pseudo(handle)?;
+            match output {
+                PSEUDO_SIZE => pseudo.resize(size)?,
+                PSEUDO_RELEASE => pseudo.release(),
+                _ => desktop::clear_unseen(pseudo.tab.number, mode & 1 != 0),
+            }
+            return DONE;
+        }
         let access = *[FILE_READ_DATA, FILE_WRITE_DATA].get(output as usize).ok_or(Status::INVALID_PARAMETER)?;
         self.get(handle, access, |object| matches!(object, Object::Console(_)).then_some(()))?;
         let process = self.process();
@@ -3107,17 +3150,42 @@ impl Call<'_> {
                 let pipe = self.get_pipe(handle, 0).ok().filter(|_| class == FILE_NAME_INFORMATION);
                 let file = || self.get_file(handle, 0);
                 let path = if let Some(pipe) = pipe { pipe.path() } else if class == FILE_NAME_INFORMATION { file()?.local_path() } else { let file = file()?; alloc::format!("\\??\\{}:", char::from(file.volume().letter)).encode_utf16().collect() };
-                write(buffer, 2 * path.len() as u32)?;
-                let room = (length as usize - 4) / 2;
-                for (i, &unit) in path.iter().take(room).enumerate() {
-                    write(buffer.wrapping_add(4 + 2 * i as u64), unit)?;
-                }
-                // Der Anfang steht trotzdem da, und wie lang es ganz wäre.
-                if room < path.len() {
-                    write(result, [u64::from(Status::BUFFER_OVERFLOW.0), 4 + 2 * room as u64])?;
+                let used = write_name(buffer, length as usize, &path)?;
+                if used < 4 + 2 * path.len() {
+                    write(result, [u64::from(Status::BUFFER_OVERFLOW.0), used as u64])?;
                     return Err(Status::BUFFER_OVERFLOW);
                 }
-                4 + 2 * path.len() as u64
+                used as u64
+            }
+            FILE_MODE_INFORMATION => {
+                let mode = match self.get_pipe(handle, 0) {
+                    Ok(end) => if end.is_background() { 0 } else { FILE_SYNCHRONOUS_NONALERT },
+                    Err(_) => self.get_file(handle, 0)?.mode,
+                };
+                if length < 4 {
+                    return Err(Status::INFO_LENGTH_MISMATCH);
+                }
+                write(buffer, mode)?;
+                4
+            }
+            FILE_ALL_INFORMATION => {
+                let file = self.get_file(handle, FILE_READ_ATTRIBUTES)?;
+                let (_, granted) = self.object(handle)?;
+                if length < 104 {
+                    return Err(Status::INFO_LENGTH_MISMATCH);
+                }
+                let entry = file.entry();
+                let [created, accessed, written] = entry.times();
+                let position = *file.position.lock();
+                write(buffer, all_of([created, accessed, written, written], entry.attributes(), [file.allocated(), file.size().into()], [file.is_deleted(), file.is_directory()],
+                    [file.number(), granted.into(), position, file.mode.into()]))?;
+                let path = file.local_path();
+                let used = write_name(buffer.wrapping_add(96), length as usize - 96, &path)?;
+                if used < 4 + 2 * path.len() {
+                    write(result, [u64::from(Status::BUFFER_OVERFLOW.0), 96 + used as u64])?;
+                    return Err(Status::BUFFER_OVERFLOW);
+                }
+                96 + used as u64
             }
             FILE_POSITION_INFORMATION => {
                 let object = self.get(handle, 0, Some)?;
@@ -3261,6 +3329,12 @@ impl Call<'_> {
                 [all.into(), free.into(), u64::from(sectors) | 512 << 32].iter()
                     .for_each(|value: &u64| data.extend(value.to_le_bytes()));
             }
+            // Nobody has a limit.
+            (FILE_FS_FULL_SIZE_INFORMATION, Object::File(file)) => {
+                let (all, free, sectors) = file.volume().space()?;
+                [all.into(), free.into(), free.into(), u64::from(sectors) | 512 << 32].iter()
+                    .for_each(|value: &u64| data.extend(value.to_le_bytes()));
+            }
             (FILE_FS_VOLUME_INFORMATION, Object::File(file)) => {
                 let label = file.volume().label()?;
                 // Angelegt, Seriennummer, Länge und Text des Namens
@@ -3279,12 +3353,21 @@ impl Call<'_> {
             }
             _ => return Err(Status::INVALID_INFO_CLASS),
         }
-        if (length as u32 as usize) < data.len() {
+        // The name at the end may be cut short. Many only want the serial number and have no room for it.
+        let (length, least) = (length as u32 as usize, match class as u32 { FILE_FS_VOLUME_INFORMATION => 24, FILE_FS_ATTRIBUTE_INFORMATION => 16, _ => data.len() });
+        if length < least {
             return Err(Status::INFO_LENGTH_MISMATCH);
         }
+        let status = if length < data.len() { Status::BUFFER_OVERFLOW } else { Status::SUCCESS };
+        if status != Status::SUCCESS {
+            data.truncate(length);
+            if class as u32 == FILE_FS_ATTRIBUTE_INFORMATION {
+                data[8..12].copy_from_slice(&(length as u32 - 12).to_le_bytes());
+            }
+        }
         user::write_bytes(buffer, &data)?;
-        write(result, [0u64, data.len() as u64])?;
-        DONE
+        write(result, [u64::from(status.0), data.len() as u64])?;
+        if status == Status::SUCCESS { DONE } else { Err(status) }
     }
 
     fn close(&self) -> Outcome {
@@ -3472,14 +3555,17 @@ impl Call<'_> {
             PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE => return Err(Status::DYNAMIC_CODE_BLOCKED),
             _ => return Err(Status::INVALID_PAGE_PROTECTION),
         };
-        if kind & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 || reach.is_some() && base != 0 {
+        // `NtMapViewOfSection` has already refused this.
+        let replace = kind & MEM_REPLACE_PLACEHOLDER != 0;
+        if kind & !(MEM_TOP_DOWN | MEM_RESERVE | MEM_REPLACE_PLACEHOLDER) != 0 || reach.is_some() && (base != 0 || replace) {
             return Err(Status::INVALID_PARAMETER);
         }
         let section = self.get(handle, access, |o| if let Object::Section(s) = o { Some(s) } else { None })?;
         if access == SECTION_MAP_WRITE && !section.writable {
             return Err(Status::SECTION_PROTECTION);
         }
-        if (base | offset) % GRANULARITY != 0 {
+        // A placeholder may have been cut at any page.
+        if (base | offset) % if replace { PAGE } else { GRANULARITY } != 0 {
             return Err(Status::MAPPED_ALIGNMENT);
         }
         let left = section.size.checked_sub(offset).filter(|&left| left > 0).ok_or(Status::INVALID_VIEW_SIZE)?;
@@ -3494,7 +3580,7 @@ impl Call<'_> {
         write(size_pointer, size)?;
         let start = self.with_space(process, |space| {
             let base = reach.map_or(Some(base), |reach| space.find(size, reach)).ok_or(Status::NO_MEMORY)?;
-            space.map(section.clone(), Look { base, offset, size, rights, copy })
+            space.map(section.clone(), Look { base, offset, size, rights, copy, replace })
         })?;
         write(base_pointer, start)?;
         DONE
@@ -3517,7 +3603,7 @@ impl Call<'_> {
         });
         // Was nicht dort steht, kennen wir nicht. Lieber absagen, als etwas Wichtiges zu übergehen.
         let (mut image, mut ids, mut console, mut only, mut elevated, mut service) = (None, None, 0u32, None, false, None);
-        let mut for_user = None;
+        let (mut for_user, mut pseudo) = (None, None);
         let (mut jobs, mut given, mut wanted, mut children) = (Vec::new(), None, [0u64; 2], 0u32);
         let length: u64 = read(list)?;
         if length % 32 != 8 || length > 8 + 10 * 32 {
@@ -3533,6 +3619,7 @@ impl Call<'_> {
                 (PS_ATTRIBUTE_MITIGATION, 16) => wanted = read(value)?,
                 (PS_ATTRIBUTE_CHILDREN, 4) => children = read(value)?,
                 (PS_ATTRIBUTE_STD_HANDLE_INFO, 8) => console = read(value)?,
+                (PS_ATTRIBUTE_PSEUDO, 8) => pseudo = Some(self.get_pseudo(value)?),
                 (PS_ATTRIBUTE_ELEVATED, 8) if value == 0 => elevated = true,
                 (PS_ATTRIBUTE_SERVICE, 8) => {
                     if self.process().token.user != Sid::system() {
@@ -3621,7 +3708,7 @@ impl Call<'_> {
         let [process_inherit, thread_inherit] = [inherit[0]?, inherit[1]?];
         // Wer selbst schon alles darf, startet es wie jedes andere.
         let elevated = elevated && !self.process().token.is_admin();
-        if elevated && (process_flags | thread_flags != 0 || only.is_some() || given.is_some()) || service.is_some() && given.is_some() {
+        if elevated && (process_flags | thread_flags != 0 || only.is_some() || given.is_some() || pseudo.is_some()) || service.is_some() && pseudo.is_some() || service.is_some() && given.is_some() {
             return Err(Status::INVALID_PARAMETER);
         }
         check_memory()?;
@@ -3662,12 +3749,35 @@ impl Call<'_> {
             false if only.is_some() => return Err(Status::INVALID_PARAMETER),
             false => object::Handles::new(),
         };
+        let tab = match &pseudo {
+            Some(pseudo) => Some(pseudo.enter()?),
+            None if service.is_some() => None,
+            None => self.process().tab.clone(),
+        };
+        // In a pseudo console all of them read together, as if it had only one command line.
+        let session = match &pseudo {
+            Some(_) => tab.as_ref().and_then(|tab| tab.owner()).unwrap_or_else(process::new_session),
+            None if is_console && !apart => self.process().session,
+            None => process::new_session(),
+        };
         // Programme an der Eingabezeile bekommen die drei Handles des Aufrufers, wenn er es will.
         if apart {
             standard = [0; 3];
             if is_console && elevated {
                 let output = handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?;
                 standard = [handles.insert(Object::Console(self.process().tab.clone()), FILE_READ_DATA | SYNCHRONIZE, true)?, output, output];
+            }
+        } else if pseudo.is_some() {
+            // Where nothing is named, and instead of the caller's own console, it gets the new one. Files and pipes of the caller stay,
+            // as on Windows.
+            for (i, handle) in standard.iter_mut().enumerate().filter(|_| is_console) {
+                let found = if console & 3 == 1 { self.process().handles.lock().get(*handle).ok() } else { None };
+                *handle = match found.filter(|(object, _)| *handle != 0 && !matches!(object, Object::Console(_))) {
+                    Some((object, access)) => handles.insert(object, access, true)?,
+                    None if *handle != 0 && console & 3 != 1 => *handle,
+                    None if i == 0 => handles.insert(Object::Console(tab.clone()), FILE_READ_DATA | SYNCHRONIZE, true)?,
+                    None => handles.insert(Object::Console(None), FILE_WRITE_DATA | SYNCHRONIZE, true)?,
+                };
             }
         } else if console & 3 == 1 {
             for handle in &mut standard {
@@ -3708,8 +3818,8 @@ impl Call<'_> {
             // Wer sich zurücknimmt, startet auch nichts Wichtigeres.
             priority: Some(self.process().priority()).filter(|own| own.1 < scheduler::NORMAL).unwrap_or(CLASSES[2]),
             standard,
-            session: if is_console && !apart { self.process().session } else { process::new_session() },
-            tab: if service.is_some() { None } else { self.process().tab.clone() },
+            session,
+            tab: tab.clone(),
             chosen: !apart && desktop::start::is_opener(&self.process().program.path),
             starter: (!apart).then(|| self.process().program.clone()),
         }).inspect_err(|status| {
@@ -3717,6 +3827,9 @@ impl Call<'_> {
             crate::println!("{} startet nicht: {} (0x{:08x})", String::from_utf16_lossy(image), status.text(), status.0);
         })?;
         let process = &thread.process;
+        if let Some(tab) = tab.filter(|tab| pseudo.is_some() && tab.owner().is_none()) {
+            tab.give_to(Some(session)); // before it runs, otherwise it would see the end of the input
+        }
         let give = || {
             jobs.iter().try_for_each(|job| job.enter(process))?;
             self.give_as(self.process(), process_target, Object::Process(process.clone()), access[0], process_inherit)?;
@@ -3854,6 +3967,9 @@ impl Call<'_> {
             chunk.copy_within(end..filled, 0);
             kept = filled - end;
         }
+        if let Some(mirror) = self.process().tab.as_ref().and_then(|tab| tab.mirror.as_ref()) {
+            mirror.settle();
+        }
         result(length as u64)?;
         DONE
     }
@@ -3980,7 +4096,8 @@ impl Call<'_> {
 
     fn allocate(&self) -> Outcome {
         let [handle, base, zero_bits, size, kind, protection] = self.arguments()?;
-        if zero_bits != 0 {
+        // Placeholders only work with `NtAllocateVirtualMemoryEx`.
+        if zero_bits != 0 || kind as u32 & (MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER) != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         self.allocate_in(handle, base, size, kind as u32, protection as u32, None)
@@ -4000,18 +4117,23 @@ impl Call<'_> {
                 false => Err(Status::CONFLICTING_ADDRESSES),
             });
         }
-        if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
+        if matches!(rights, Rights::Execute | Rights::Both) && !self.thread.may_make_code() {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
-        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
+        let (hold, replace) = (kind & MEM_RESERVE_PLACEHOLDER != 0, kind & MEM_REPLACE_PLACEHOLDER != 0);
+        let kind = kind & !(MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER);
+        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 || hold && (replace || kind != MEM_RESERVE || rights != Rights::Nothing)
+            || replace && (kind & MEM_RESERVE == 0 || reach.is_some()) {
             return Err(Status::INVALID_PARAMETER);
         }
         check_memory()?;
         let reserve = kind & MEM_RESERVE != 0 || base == 0;
-        let start = base & !(if reserve { GRANULARITY } else { PAGE } - 1);
+        // A placeholder may have been cut at any page.
+        let start = base & !(if reserve && !replace { GRANULARITY } else { PAGE } - 1);
         let (start, end) = self.with_space(handle, |space| {
             let size = pages(start, base, size)?;
             let start = match (reserve, base) {
+                _ if replace => space.fill(start, size).map(|_| start)?,
                 (true, 0) => match reach {
                     Some(reach) => {
                         let start = space.find(size, reach).ok_or(match reach.high - reach.low < size {
@@ -4028,11 +4150,16 @@ impl Call<'_> {
             let end = start + size;
             if kind & MEM_COMMIT != 0 {
                 if let Err(status) = space.commit(start, end, rights) {
-                    if reserve {
+                    if replace {
+                        let _ = space.split(start, end);
+                    } else if reserve {
                         let _ = space.release(start);
                     }
                     return Err(status);
                 }
+            }
+            if hold {
+                space.hold(start);
             }
             Ok((start, end))
         })?;
@@ -4045,8 +4172,18 @@ impl Call<'_> {
         let [handle, base_pointer, size_pointer, kind] = self.arguments()?;
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
         let start = base & !(PAGE - 1);
+        if kind as u32 == MEM_UNMAP_PRESERVE {
+            let section = self.with_space(handle, |space| space.unmap_holding(base))?;
+            drop(section); // only once nothing is locked any more
+            return DONE;
+        }
+        const SPLIT: u32 = MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER;
+        const MERGE: u32 = MEM_RELEASE | MEM_COALESCE_PLACEHOLDERS;
+        if kind as u32 == SPLIT {
+            check_memory()?; // The kernel remembers every part.
+        }
         let size = self.with_space(handle, |space| {
-            if !space.contains(start, start.saturating_add(1)) {
+            if !space.is_taken(start) {
                 return Err(Status::MEMORY_NOT_ALLOCATED);
             }
             if space.view(start).is_some() || space.is_image(start) {
@@ -4061,11 +4198,22 @@ impl Call<'_> {
                     }
                     space.release(start)
                 }
+                SPLIT | MERGE => {
+                    // Here nothing is rounded.
+                    if size == 0 || (base | size) % PAGE != 0 {
+                        return Err(Status::INVALID_PARAMETER);
+                    }
+                    let end = base.checked_add(size).ok_or(Status::INVALID_PARAMETER)?;
+                    if kind as u32 == SPLIT { space.split(base, end) } else { space.merge(base, end) }.map(|()| size)
+                }
                 MEM_DECOMMIT => {
                     let size = match size {
                         0 => whole.ok_or(Status::FREE_VM_NOT_AT_BASE)?,
                         _ => pages(start, base, size)?,
                     };
+                    if space.query(start).vacant {
+                        return Err(Status::MEMORY_NOT_ALLOCATED); // In a placeholder there is nothing yet.
+                    }
                     if !space.contains(start, start + size) {
                         return Err(Status::UNABLE_TO_FREE_VM);
                     }
@@ -4095,7 +4243,7 @@ impl Call<'_> {
             PAGE_EXECUTE_WRITECOPY => Rights::Both,
             protection => rights(protection)?,
         };
-        if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
+        if matches!(rights, Rights::Execute | Rights::Both) && !self.thread.may_make_code() {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
         write(old_pointer, 0u32)?;
@@ -4268,6 +4416,21 @@ impl Call<'_> {
             let mask: u64 = read(buffer)?;
             let thread = self.get_thread(handle, THREAD_SET_INFORMATION)?;
             return if scheduler::set_thread_affinity(&thread, mask) { DONE } else { Err(Status::INVALID_PARAMETER) };
+        }
+        if class as u32 == THREAD_DYNAMIC_CODE {
+            if length as u32 != 4 {
+                return Err(Status::INFO_LENGTH_MISMATCH);
+            }
+            let wanted: u32 = read(buffer)?;
+            let thread = self.get_thread(handle, THREAD_SET_INFORMATION)?;
+            if wanted > 1 {
+                return Err(Status::INVALID_PARAMETER);
+            }
+            if wanted == 1 && !thread.process.rules.has(rules::CODE_BY_THREAD) {
+                return Err(Status::ACCESS_DENIED);
+            }
+            thread.makes_code.store(wanted == 1, Relaxed);
+            return DONE;
         }
         if !matches!(class as u32, THREAD_PRIORITY | THREAD_BASE_PRIORITY) {
             return Err(Status::NOT_IMPLEMENTED);
@@ -5502,6 +5665,10 @@ impl Call<'_> {
             }
             NyuCancelRequest => {
                 let [_, overlapped, own] = self.arguments()?;
+                if own as u32 == nt::net::CANCEL_THREAD {
+                    let thread = self.get_thread(first, THREAD_TERMINATE)?;
+                    return if scheduler::call_off(&thread) { DONE } else { Err(Status::NOT_FOUND) };
+                }
                 let wanted = Some(overlapped).filter(|&overlapped| overlapped != 0);
                 let thread = (own as u32 != 0).then_some(self.thread.id);
                 match self.get(first, 0, Some)? {
@@ -5861,4 +6028,19 @@ fn after_name(line: &str) -> &str {
         Some(rest) => rest.split_once('"').map_or("", |(_, rest)| rest),
         None => line.split_once([' ', '\t']).map_or("", |(_, rest)| rest),
     }
+}
+
+/// FILE_ALL_INFORMATION up to the name. Extended attributes and a special alignment do not exist.
+fn all_of(times: [u64; 4], attributes: u32, sizes: [u64; 2], [deleted, directory]: [bool; 2], [number, access, position, mode]: [u64; 4]) -> [u64; 12] {
+    let [created, accessed, written, changed] = times;
+    [created, accessed, written, changed, attributes.into(), sizes[0], sizes[1], 1 | u64::from(deleted) << 32 | u64::from(directory) << 40, number, access << 32, position, mode]
+}
+/// Writes the length of a name and behind it as much of it as there is room for. Says how many bytes that were.
+fn write_name(target: u64, room: usize, name: &[u16]) -> Result<usize, Status> {
+    write(target, 2 * name.len() as u32)?;
+    let count = name.len().min((room - 4) / 2);
+    for (i, &unit) in name.iter().take(count).enumerate() {
+        write(target.wrapping_add(4 + 2 * i as u64), unit)?;
+    }
+    Ok(4 + 2 * count)
 }

@@ -23,7 +23,7 @@ const VERSION: &str = concat!("Version ", env!("FASSUNG"), " vom ", env!("STAND"
 /// Name, Version mit Build und Tag der letzten Änderung
 const PARTS: &[[&str; 3]] = include!(concat!(env!("OUT_DIR"), "/teile.rs"));
 /// Was nicht von hier kommt, ausführlich in `docs/Fremde-Teile.md`
-const OTHERS: &[[&str; 3]] = &[["Vorlage für den Player", "Juxtopposed", "CC BY 4.0"], ["Opus abspielen", "Xiph.Org und andere", "BSD-3-Clause"], ["Tabellen für MP3", "minimp3", "CC0"],
+const OTHERS: &[[&str; 3]] = &[["Vorlage für den Player", "Juxtopposed", "CC BY 4.0"], ["Opus abspielen", "Xiph.Org und andere", "BSD-3-Clause"], ["Tabellen für MP3", "minimp3", "CC0"], ["RAR entpacken", "libarchive", "BSD-2-Clause"],
     ["Schriften und Emojis", "Braille Institute, Google", "OFL 1.1"], ["Tastaturen", "Unicode", "Unicode"]];
 const TOP: i32 = 88;
 /// Zeile, Platz für eine Überschrift und zwischen zwei Abschnitten

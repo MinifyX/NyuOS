@@ -15,13 +15,13 @@ const NOT_SUPPORTED: u32 = 50;
 refused! {
     i32 = 0 => CredReadA(4) CredReadW(4) CredWriteA(2) CredWriteW(2) CredDeleteA(3) CredDeleteW(3) LogonUserW(6) CreateProcessWithLogonW(11) CreatePrivateObjectSecurityEx(8)
         DestroyPrivateObjectSecurity(1) AddConditionalAce(8);
-    u32 = NOT_SUPPORTED => GetEffectiveRightsFromAclW(3) RegCreateKeyTransactedW(11) RegRenameKey(3) InitiateShutdownW(5)
+    u32 = NOT_SUPPORTED => GetEffectiveRightsFromAclW(3) RegCreateKeyTransactedW(11) RegOpenKeyTransactedW(7) RegRenameKey(3) InitiateShutdownW(5)
         RegLoadKeyW(3) RegUnLoadKeyW(2);
     // Handles sind hier immer 64 Bit breit, bei 32 Bit also zwei Wörter.
     u32 = NOT_SUPPORTED => RegisterTraceGuidsW(8)
         TraceEvent(3) UnregisterTraceGuids(2);
     // Ablaufprotokolle anlegen, steuern und auswerten
-    u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5);
+    u32 = NOT_SUPPORTED => StartTraceW(3) ControlTraceW(5) EnableTrace(6) ProcessTrace(4) CloseTrace(2) TraceSetInformation(5) TraceQueryInformation(6) EnableTraceEx2(11);
     u32 = NOT_SUPPORTED => EnumerateTraceGuids(3);
     // Eigene Zähler für die Leistungsüberwachung
     u32 = NOT_SUPPORTED => PerfStartProviderEx(3) PerfStopProvider(1) PerfSetCounterSetInfo(3) PerfSetCounterRefValue(4) PerfDeleteInstance(2);
@@ -39,6 +39,15 @@ pub unsafe extern "system" fn CredEnumerateW(_filter: *const u16, _flags: u32, c
     count.write(0);
     list.write(0);
     fail(1168) // ERROR_NOT_FOUND
+}
+/// How long each kind of password may be kept. Here none of them is kept at all.
+#[bridge::export]
+pub unsafe extern "system" fn CredGetSessionTypes(count: u32, longest: *mut u32) -> i32 {
+    if longest.is_null() {
+        return fail(87);
+    }
+    (0..count as usize).for_each(|i| longest.add(i).write(0));
+    1
 }
 /// Gelesen wurde nie etwas, also gibt es auch nichts freizugeben.
 #[bridge::export]

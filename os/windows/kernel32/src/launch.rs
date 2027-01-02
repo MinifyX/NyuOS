@@ -6,7 +6,7 @@ use client::{sign, Started, Startup};
 use base::parameters;
 use core::{ptr::{null, null_mut}, sync::atomic::{AtomicU32, Ordering::Relaxed}};
 use nt::{access::*, offset::*, Attributes, Text, NativeText, PROCESS_CREATE_INHERIT_HANDLES, PS_ATTRIBUTE_CLIENT_ID,
-    PS_ATTRIBUTE_HANDLE_LIST, PS_ATTRIBUTE_IMAGE_NAME, PS_ATTRIBUTE_JOB_LIST, PS_ATTRIBUTE_MITIGATION, PS_ATTRIBUTE_CHILDREN, PS_ATTRIBUTE_TOKEN, PROCESS_CREATE_BREAKAWAY, PS_ATTRIBUTE_STD_HANDLE_INFO, THREAD_CREATE_SUSPENDED};
+    PS_ATTRIBUTE_HANDLE_LIST, PS_ATTRIBUTE_IMAGE_NAME, PS_ATTRIBUTE_JOB_LIST, PS_ATTRIBUTE_MITIGATION, PS_ATTRIBUTE_CHILDREN, PS_ATTRIBUTE_PSEUDO, PS_ATTRIBUTE_TOKEN, PROCESS_CREATE_BREAKAWAY, PS_ATTRIBUTE_STD_HANDLE_INFO, THREAD_CREATE_SUSPENDED};
 
 const BACKSLASH: u16 = b'\\' as u16;
 const QUOTE: u16 = b'"' as u16;
@@ -96,6 +96,28 @@ pub unsafe extern "system" fn SearchPathA(folders: *const u8, name: *const u8, e
     used
 }
 
+/// Small files with the names by which programs in packages start, see `ALIASES` in `paket`. Only the system writes there.
+const PACKAGES: &str = r"C:\Programme\WindowsApps\";
+const NAMES: &str = r"C:\Programme\WindowsApps\Namen\";
+/// The program behind such a name. `None` for every other path.
+unsafe fn behind_name(path: &[u16]) -> Option<Vec<u16>> {
+    const READ: u32 = 0x8000_0000;
+    let (folder, name) = path.split_at_checked(NAMES.len())?;
+    if !file::same(folder, NAMES) || name.contains(&BACKSLASH) {
+        return None;
+    }
+    let whole: Vec<u16> = path.iter().copied().chain([0]).collect();
+    let file = file::CreateFileW(whole.as_ptr(), READ, 7, 0, 3, 0, 0);
+    if file == INVALID_HANDLE {
+        return None;
+    }
+    let (mut text, mut count) = ([0u8; 1024], 0);
+    let done = file::ReadFile(file, text.as_mut_ptr(), text.len() as u32, &mut count, null_mut());
+    NtClose(file);
+    let target = core::str::from_utf8(&text[..count as usize]).ok().filter(|text| done != 0 && !text.is_empty())?;
+    existing(&PACKAGES.encode_utf16().chain(target.encode_utf16()).collect::<Vec<_>>())
+}
+
 /// Programm am Anfang einer Befehlszeile. Ohne Anführungszeichen gilt der kürzeste Anfang bis zu einem
 /// Leerzeichen, zu dem es eine Datei gibt.
 unsafe fn program_of(line: &[u16]) -> Option<Vec<u16>> {
@@ -162,6 +184,7 @@ pub unsafe extern "system" fn UpdateProcThreadAttribute(list: *mut Word, flags: 
     }
     let fits = match kind {
         PS_ATTRIBUTE_HANDLE_LIST | PS_ATTRIBUTE_JOB_LIST => size != 0 && size % WORD as u64 == 0,
+        PS_ATTRIBUTE_PSEUDO => size == WORD as u64,
         PS_ATTRIBUTE_MITIGATION => matches!(size, 4 | 8 | 16),
         PS_ATTRIBUTE_CHILDREN | ALL_PACKAGES | PACKAGE_TREE => size == 4,
         SECURITY_CAPABILITIES => size == size_of::<Capabilities>() as u64,
@@ -304,6 +327,9 @@ unsafe fn start_in(order: Order, startup: &Startup, extra: &[[u64; 3]], result: 
         (None, None) => return fail(ERROR_INVALID_PARAMETER),
     };
     let Some(mut path) = path else { return fail(NOT_FOUND) };
+    if let Some(program) = behind_name(&path) {
+        path = program;
+    }
     let mut line = order.line.unwrap_or_else(|| [&[QUOTE], &order.name.unwrap_or_default()[..], &[QUOTE]].concat());
     // Skripte führt die Eingabezeile aus.
     let ending: alloc::string::String = char::decode_utf16(path[path.len().saturating_sub(4)..].iter().copied()).map(|c| c.unwrap_or('?')).collect();
@@ -373,6 +399,7 @@ unsafe fn start_in(order: Order, startup: &Startup, extra: &[[u64; 3]], result: 
         _ => Vec::new(),
     })).collect();
     list.extend(own.iter().flat_map(|(&[kind, size, value], long)| match long.len() {
+        0 if kind == PS_ATTRIBUTE_PSEUDO => [kind, 8, value, 0],
         0 => [kind, size, value, 0],
         count => [kind, 8 * count as u64, long.as_ptr() as u64, 0],
     }));
