@@ -9,12 +9,14 @@ fn system_color(index: i32) -> u32 {
         1 => theme::DESKTOP_COLORS.0,
         2 | 4 | 5 | 23 | 24 | 30 => theme::SURFACE,
         6..=9 | 18 | 19 => theme::INK,
-        10 | 11 | 16 => theme::BORDER,
+        10 | 11 => theme::BORDER,
+        // Qt writes the menu bar of a window in this color while another window is in front, so it has to be readable.
+        16 => theme::CONTROL,
         13 | 26 | 28 | 29 => system::accent(),
         14 => theme::ON_ACCENT,
         17 => theme::FAINT,
         20 | 22 => theme::SURFACE,
-        21 => theme::CONTROL,
+        21 => theme::MUTED,
         _ => theme::CANVAS,
     }
 }
