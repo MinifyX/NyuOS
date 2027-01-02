@@ -3092,6 +3092,10 @@ Mini wants the picture frame as a real screensaver. Nothing is built. **Off at f
 - **When:** after a time of your choice, by moving the pointer into a corner you picked, or at once by search or shortcut. Never during films, presentations, games or while "Wach halten" is on
 - **Ending it:** any key or the mouse. Whether you have to sign in afterwards is a setting, on from the start. Photos can be seen by everybody who walks by, so the same warning as for the lock screen appears
 - **Saving power comes first:** after a while the screen really switches off, on battery straight away. The setting shows both times together, so that the screensaver does not keep a PC awake without need. On OLED screens nothing stays in the same place
+- **Sparing OLED screens (Mini, 2 January 2027: „OLED schonen“):** one switch, on by itself when the screen says it is an OLED, the details under "Mehr anzeigen". NyuOS says "reduces burn-in", never "prevents".
+  - **In the screen saver:** black ground, clock, date and cover wander slowly over the whole area, no large bright area stays, brightness sinks further after a while, pictures change more often. Also a kind "Schwarz", with the clock for a moment at another place now and then
+  - **Every day, without a screen saver:** the picture moves by a few dots without being noticed, the taskbar and other parts that always stand still get a little darker when nothing happens, hiding the taskbar is offered. Never while a game, a film or a drawing program needs the exact picture
+  - **The care of the screen itself** is done by the device, mostly when it is off. NyuOS reminds of it and does not get in its way
 - **Screensavers made for Windows (`.scr`)** are ordinary programs. NyuOS starts them with the known switches (`/s`, `/p`, `/c`), without administrator rights, and treats them like any other program from outside
 
 | No. | Step | Depends on |
@@ -3100,6 +3104,7 @@ Mini wants the picture frame as a real screensaver. Nothing is built. **Off at f
 | SV2 | Clock, wallpaper with effects, times, corner, signing in afterwards | nothing |
 | SV3 | Photos | PW2 |
 | SV4 | `.scr` files, visualizer | SV2 |
+| SV5 | Sparing OLED screens, in the screen saver and every day | SV2, the kind of screen from its description (EDID) |
 
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
