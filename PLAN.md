@@ -632,12 +632,17 @@ Darauf bauen auf:
     - **Mehrere Ausgaben zugleich (Wunsch vom 29.12.2026, Entwurf `ausgaben.png`, freigegeben):** Kopfhörer und Boxen spielen gleichzeitig, jedes Gerät mit eigener Lautstärke. Verknüpfte Geräte werden zusammen lauter und leiser, der Abstand bleibt. Eine Tabelle legt fest, welcher Kanal wo zu hören ist, einzelne Programme dürfen abweichen. Der Mischer braucht dafür je Gerät eine eigene Summe. Jedes Gerät hat seine eigene Uhr, darum gleicht NyuOS kleine Unterschiede laufend aus, sonst laufen sie auseinander. Bluetooth kommt später an, die anderen warten auf Wunsch so lange. Mit 6.12c gehen auch Kabel und Bluetooth zusammen und zwei Bluetooth-Kopfhörer zugleich (Wunsch vom 29.12.2026): klassisch mit je einem eigenen Strom (A2DP), bei engem Funk mit weniger Qualität, mit LE Audio von Haus aus. Die Verzögerung meldet NyuOS den Programmen, damit Bild und Ton zusammenpassen. Klassische Kopfhörer bleiben auch in Gesprächen beim guten Klang (Wunsch vom 29.12.2026): NyuOS nimmt ab Werk ein anderes Mikrofon, wenn es eins gibt. Auf Freisprechen (HFP) schaltet es nur, wer das Mikrofon der Kopfhörer ausdrücklich wählt, und danach sofort zurück. Dort gilt das beste Sprachverfahren, das beide können, erst LC3 mit 32 kHz, dann mSBC mit 16 kHz, 8 kHz nur im Notfall. Versuch danach: AirPods klingen am Mac auch mit eigenem Mikrofon gut, vermutlich über AAC-ELD. Wie sich beide darauf einigen, ist nicht beschrieben und muss an echten Geräten beobachtet werden. Zwei Buchsen derselben Karte gehen nur getrennt, wenn sie eigene Wandler hat. Heute spielt eine Karte auf allen Buchsen dasselbe.
     - **Regler am Gerät:** Kanäle und Programme liegen auf Wunsch auf Reglern und Tasten eines MIDI-Mischpults oder Stream Decks. Zugewiesen wird durch Bewegen. Braucht USB-MIDI und beim Stream Deck dessen eigene USB-Sprache.
     - **Gespräch:** Regelung, die alle gleich laut macht, De-Esser gegen scharfe S-Laute, Rauschen wegnehmen. Dasselbe fürs eigene Mikrofon (M2).
-    - **Equalizer for the microphone (Mini, 1 January 2027):** „ich habe jetzt ein richtig beschissenes Headset-Mikrofon und ich möchte das quasi mit so einem Equalizer so ein bisschen anpassen können, Bass anpassen können, Höhen, Mitten“. Two levels on one page:
+    - **Equalizer for the microphone (Mini, 1 January 2027, mockup approved on 2 January 2027, can be built):** „ich habe jetzt ein richtig beschissenes Headset-Mikrofon und ich möchte das quasi mit so einem Equalizer so ein bisschen anpassen können, Bass anpassen können, Höhen, Mitten“. Two levels on one page:
       - **Presets to click through:** for example natural, warm, clear, radio, less boom, less hiss. Each can be heard at once and is the starting point for fine tuning. Own ones can be saved, named, exported and imported
       - **Simple:** three sliders for bass, mids and treble. **Fine:** a curve with points to drag, each with frequency, gain and width, values can also be typed in. Behind it a live picture of the own voice, so one sees where it booms or hisses
+      - **Noise gate (Mini, 2 January 2027):** „Wir sollten auch vielleicht 'nen eigenes Noise Gate mit einbauen.“ It closes the microphone while nobody speaks, so keyboard, fan and breathing between sentences are gone. Off by default
+        - One line in the live level shows from where it opens, it can be dragged or typed in. "Suggest" measures the quiet room for a moment and sets it
+        - It opens at once and closes softly, with a short hold and a lower threshold for closing, so that words are not cut off and it does not flutter. These values are under "Fine"
+        - A small light shows open or closed, and the sample can be heard with and without it
+        - Honest limit: while you speak, the noise can be heard too. Taking it out of the voice is the separate step "noise"
       - **Hearing it:** record a short sentence once, it plays in a loop while tuning, with a switch between before and after at the same loudness. Listening live is possible too, with a hint to use headphones because of feedback. The recording stays in memory and is gone when the page closes
       - **Suggest:** NyuOS listens to the sentence and proposes a curve, which can be changed afterwards. The same measurement as for microphones of unequal quality
-      - **Where it works:** before any program gets the sound, so Discord, games and browsers need no setting. Saved per microphone and user, and switched with it. Off means the sound stays untouched. Order: noise, equalizer, sharp S sounds, even loudness, then a limiter so that boosting never distorts
+      - **Where it works:** before any program gets the sound, so Discord, games and browsers need no setting. Saved per microphone and user, and switched with it. Off means the sound stays untouched. Order: noise, noise gate, equalizer, sharp S sounds, even loudness, then a limiter so that boosting never distorts
       - **Honest limit:** what a microphone does not record at all, an equalizer cannot bring back
       - **Order:** mockup first. The filters are simple and run with whole numbers in `os/klang` without added delay. The first version needs only the recording that is there, choosing between several microphones comes with USB audio
     - **Spiel:** hören, woher etwas kommt, und trotzdem natürlich. Das Spiel sieht 7.1-Lautsprecher, NyuOS rechnet sie für Kopfhörer um (HRTF). Leise Geräusche leicht anheben, laute Knalle abfangen. Rechnet das Spiel selbst schon für Kopfhörer, bleibt die Umrechnung aus. Die Verzögerung wird vorher und nachher gemessen.
@@ -1084,6 +1089,27 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
 - **Folder sizes in the list (Mini, 2 January 2027, after "Better file sizes in Explorer details" for Windhawk):** the column "Größe" in "Dateien" also shows the size of folders, counted in the background without slowing the list down, and sorts by it. Units can be read at a glance already; the exact names KiB/MiB/GiB become a choice. Not counted by itself on network drives. Links are not followed, and where a folder may not be read it says "at least". On by itself, can be switched off. Needs nothing else, comes with the extras after the big gaps
+- **Unpack everything common (Mini, 2 January 2027):** ZIP can be packed and unpacked already. To come: 7z, RAR (old and new format, in parts too), TAR, GZ, BZ2, XZ, ZST, CAB and **ISO** (ISO 9660 with Joliet and UDF). "Alle extrahieren" works the same for all, with remaining time and password. Later they open like folders, and an ISO can also be connected as a drive. As with ZIP, a process of its own without rights reads the foreign file, and nothing may be written outside the target folder. RAR is only unpacked, never packed: the licence of the official code forbids that and does not fit ours, so the reader follows free descriptions and the BSD code of libarchive. Steps: **EP-A** TAR, GZ, ISO · **EP-B** 7z, XZ, BZ2, ZST, CAB · **EP-C** RAR · **EP-D** opening like folders, ISO as a drive
+- **Compare files and folders (Mini, 2 January 2027: „Unterschiede in Dateien und Ordnern anzeigen“):** mark two things, right click, "Vergleichen", or drop them into the window. It is for everybody, not only for the pro mode.
+  - **Text:** side by side or one below the other, changed lines and within them the changed words, jump from one difference to the next, ignore spaces and capitals, take a place over to the other side. Also three files with a common origin, later as the tool for Git
+  - **Folders:** what is only left, only right, newer or different, by size and time or by content. Same ones can be hidden. Copying over is always shown first and can be undone
+  - **Pictures** on top of each other with a slider or the differences colored, Word, Excel and presentations by their text and cells
+  - **PDF by its pages (Mini, 2 January 2027, after the mockup showed bytes):** both files as real pages side by side, turning and zooming together, changed words and pictures marked on the page, a list of what is different, pages that were added or are missing. Also only the text, or one page on top of the other. An added page does not shift all the others. Scans without text are compared as pictures, and NyuOS says so. `os/pdfblatt` reads and draws the pages already
+  - **Byte by byte** is never the first thing shown for a kind that NyuOS can read. It comes for unknown kinds and by choice. If a kind cannot be read, one sentence says that
+  - Color is never the only sign. Large files stay fluent. Foreign files are read by a process without rights
+  - Steps: **CF1** clickable mockup (approved by Mini on 2 January 2027 with the page view for PDF, build it exactly like that: NyuOS-Design, `entwuerfe/2027-01-02/vergleichen-ausprobieren.html`) · **CF2** text and folders · **CF3** PDF, pictures, bytes, three files · **CF4** Word, Excel and presentations. `fc` and `comp` in the console use the same core
+- **Earlier versions of a file (Mini, 2 January 2027: „frühere Versionen von Dateien sehen [...] und wiederherstellen“, „mit dem Backup-Feature connecten“):** right click, "Frühere Versionen", for files and folders, also for something deleted through its folder. Not built yet.
+  - **One list from all sources,** each with its sign: states that NyuOS keeps on the PC by itself (snapshots, needs Btrfs from 8.2b), every backup that can be reached (section "Sicherung", Z1) and the versions of a NAS, if it offers them. A backup that is not connected right now is named, not left out
+  - **Look before taking back:** preview of the old state, and "Vergleichen" shows what has changed (see above). Then put it back, save it beside the present one or only take single places. The present state is kept as a version first, so putting back can be undone too
+  - **By itself and without filling the disk:** unchanged states are not listed twice, old ones thin out (each hour for a day, each day for a month, then weekly), a limit for the space and the newest state of a file always stays. Single folders can be left out, and a file can be forgotten in all local states
+  - For Windows programs the tab "Vorgängerversionen" and the paths `@GMT-…` work with the same states
+  - Steps: **FV1** clickable mockup · **FV2** list and putting back from backups, together with Z1 · **FV3** local states with Btrfs · **FV4** NAS
+- **Duplicates: find them, and store the same thing only once (Mini, 2 January 2027: „identische Sachen halt wirklich nur einmal gespeichert [...], aber trotzdem als 2 angezeigt“):** two parts that belong together.
+  - **Finding them** in "Dateien" and under "Speicher": same content, no matter what the names are. First by size, then by a fingerprint, at the end byte by byte, so nothing is called the same that is not. Groups with preview, place, date and the space to be won. For pictures also "nearly the same", clearly marked as a guess. System folders, folders of programs and clouds stay out. NyuOS suggests, but marks nothing for deletion by itself, at least one copy of each group always stays, and everything goes to the recycle bin
+  - **Stored once, seen twice:** Btrfs (8.2b) lets two files share the same data. They remain two independent files: whoever changes one does not change the other, NyuOS then stores only the difference. Copying on the same drive is done at once and takes no space at first. What is already there twice is put together quietly in the background, on mains power and when nobody works. Before that the file system compares the data itself, so a mistake cannot mix up two files
+  - **Said honestly:** sizes show what a file needs and what deleting really frees. And a shared file is no backup: if the place on the drive breaks, both are broken. That does not work between two drives, and not on FAT or exFAT sticks
+  - Windows programs use the same way through `FSCTL_DUPLICATE_EXTENTS_TO_FILE`, and `CopyFile` uses it by itself
+  - Steps: **DU1** clickable mockup · **DU2** finding and clearing up (needs nothing that is missing) · **DU3** copying without space, with Btrfs · **DU4** putting together in the background
 - **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
 - **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
 - **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
@@ -1478,7 +1504,7 @@ Anmelden mit PIN, Fingerabdruck, Gesicht oder Sicherheitsschlüssel (FIDO2). Das
 - **The warning before it says in plain words:** whoever switches this PC on is in, sees your files, mail and saved passwords, and can act as you. On laptops it is stricter: "If it gets stolen, everything is open." If the account is an administrator, that is added. Then one button to switch it on anyway, no second and third question
 - **It stays visible:** a yellow line in "Datenschutz & Sicherheit" and on the account, with "Ausschalten" right there. No messages that come again and again
 - **What is stored:** never the password itself, only the key that opens the account. With a TPM (E4) it is bound to this PC and an unchanged start. Without one it lies on the drive, and whoever takes the drive out can use it. The page says which of the two applies here
-- **With an encrypted drive and a PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination
+- **With an encrypted drive and the additional PIN at start (VL6)** it makes sense: you type the PIN once and are in. NyuOS suggests that combination. If only the TPM unlocks the drive, nothing at all is asked any more, and whoever switches the PC on is in. The warning says so
 - **Only after switching on.** Locking, signing out, changing the user and waking up ask as always. Confirming administrator rights, seeing saved passwords and signing in from another PC still ask too
 - **Choices:** lock at once after signing in, so that programs start but nobody sees anything (good for a small server). Holding Shift while starting skips it once. After a failed start and in safe mode it is off
 - **Companies** can forbid it. When the password changes it goes on working, when the account is deleted it is gone
@@ -1728,6 +1754,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
   - **Fadenkreuz** durch den Zeiger, **Sprung** über eine kleine Karte aller Bildschirme, **Rand zu Rand,** **Taste einrasten** zum Ziehen ohne Halten, **Beim Tippen ausblenden**
   - In Spielen wirkt keiner davon
 - **Maus ohne Grenzen (Mini, 30.12.2026):** eine Maus und Tastatur für bis zu vier PCs, in den Einstellungen, ab Werk aus. Der Zeiger läuft über den Bildschirmrand auf den nächsten PC, Zwischenablage und Dateien gehen mit. Die PCs ordnet man wie Bildschirme an. Zu einem anderen NyuOS-PC koppelt man mit einem Code
+  - **Confirmed by Mini on 2 January 2027** as „Mouse Without Borders quasi nur advanced“. Between two NyuOS PCs also: drag a file across the edge, lock and unlock together if wanted, screens of different size meet where they really stand, and nothing of it goes through a server
   - **Mit Windows:** Es soll mit dem echten Mouse Without Borders aus den PowerToys zusammenarbeiten, mit dessen Schlüssel und dem Namen des PCs. Das Protokoll steht offen im [Quelltext](https://github.com/microsoft/PowerToys/tree/main/src/modules/MouseWithoutBorders), Lizenz MIT. Wir schreiben es in Rust selbst. Microsoft kann es ändern, darum steht dabei, mit welcher Fassung es geprüft ist
   - **Sicher:** nur im eigenen Netz, das als „Privat“ gilt, die Firewall öffnet dafür nur, solange es an ist. Man sieht immer, wenn ein anderer PC steuert. Sperrbildschirm, Anmelden und Fragen nach Administratorrechten nimmt NyuOS von dort nicht an
 - **Eigene Vorlagen unter „Neu“ (Vorbild New+, Mini, 30.12.2026):** Rechtsklick, Neu zeigt neben den üblichen Dateiarten die eigenen Vorlagen: Dateien, ganze Ordner und Verknüpfungen. In den Einstellungen stellt man sie ein: hinzufügen, ordnen, umbenennen, eigener Ordner dafür (auch einer, der abgeglichen wird), Dateiendung zeigen oder nicht, übliche Einträge ausblenden. Im Namen gehen Datum, Uhrzeit, Name des Ordners und Umgebungsvariablen als anklickbare Bausteine, dieselben wie beim Umbenennen. Danach steht der Name gleich zum Ändern bereit
@@ -2047,6 +2074,15 @@ Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Conne
 - **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
 - `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
 - Vollbild mit einer Leiste, die oben verschwindet. Mehrere Verbindungen als Tabs oder eigene Fenster. Bildgröße und Skalierung passen sich beim Ziehen des Fensters an
+- **Choose the screens before connecting (Mini, 2 January 2027):** „ich habe jetzt hier 3 Bildschirme und ich möchte entweder quasi einen Bildschirm nutzen oder alle. Oder [...] nur 2 Bildschirme zum Beispiel [...] und den dritten dann halt für sein eigenes System“. Part of RD1
+  - The dialog shows your screens as they stand on the desk, with number and name. Quick choices "Dieser", "Alle", and by clicking on the screens any others. The chosen ones light up, "Erkennen" shows the number on each real screen. With a single screen the choice does not appear
+  - **The screens left over stay with NyuOS,** with bar, programs and notifications. The mouse moves across as usual, keyboard shortcuts go to where you clicked last. Clicking there does not shrink the connection
+  - The other PC sees real screens, each with its own resolution, scaling, orientation and position, so windows maximize on one of them. Which one is the main screen can be chosen. If there is a gap because the middle one was left out, the others move together for the other PC
+  - **Changing it while connected,** in the bar at the top: take a screen back or add one, without signing in again where the other PC can do that. If a screen is unplugged, its windows move to the remaining ones instead of the connection breaking
+  - Remembered for each connection and for the screens that were plugged in, so the laptop on the road asks anew instead of using screens that are not there
+  - `.rdp` files: `use multimon` and `selectedmonitors` are read and written, `/multimon` and `/span` of `mstsc` work
+  - **Mockup approved by Mini on 2 January 2027,** build it exactly like that (`verbindungen-bildschirme*` in NyuOS-Design under `entwuerfe/2027-01-02`)
+  - Done when, with three screens, each choice of one, two and three works against a real Windows 11 and the rest stays usable
 - Zwischenablage mit Text, Bildern und Dateien, Ton in beide Richtungen, dazu Laufwerke, Drucker, Kamera und mehrere Bildschirme, jedes einzeln freigegeben. Laufwerke sind ab Werk aus
 - Tastenkürzel gehen im Vollbild an den anderen Rechner, umschaltbar
 - Gateway und Verbindungen über einen Vermittler (RD Gateway, RD Web), denn Firmen nutzen das
@@ -2895,22 +2931,23 @@ Mini: „Wie geil wäre das, wenn ich von meinem Handy, von meinem iPhone per Ai
 |---|---|---|---|
 | iPhone, iPad, Mac | AirPlay screen mirroring, with sound. The PC shows up in the Control Center, no app on the phone | own receiver in Rust: Bonjour, pairing, FairPlay, H.264, sound | reading H.264 and AAC-ELD, device discovery (mDNS, D1) |
 | iPhone and others, sound only | AirPlay audio from Music and Podcasts | ALAC and AAC | ALAC and AAC decoders |
-| Android by cable or Wi-Fi debugging | the server of [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0), pair once by QR code. For phones without Miracast, such as Pixels | pairing, picture, sound from Android 11 on | `adb`, for the cable also USB access for programs |
-| Android and Windows PCs, without setup on the phone | Miracast ("Smart View", "Screen mirroring", Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver and Wi-Fi Direct, so Wi-Fi first (6.12b) |
+| Android with its built-in way (Mini, 2 January 2027: only see the screen, as with AirPlay) | Miracast, called "Smart View", "Cast" or "Wireless display" depending on the phone. No developer options, no debugging, nothing to install | receiver of our own, see PM3. Needs a Wi-Fi card in the PC, because phones connect directly to it (Wi-Fi Direct) |
+| Android phones without Miracast, such as Pixels | a small NyuOS app on the phone, over the existing network. It uses [Android's own screen capture](https://developer.android.com/media/grow/media-projection), Android asks each time. Their built-in way is Google Cast, and as far as we know senders accept only receivers with a certificate from Google. To be checked before the app is built | app and the UwUCast receiver (PM4) |
+| Windows PCs | Miracast (Win+K) | borrows the receiver built into Windows, so there is **nothing to take over** | our own receiver, over the existing network (PM5) |
 | Another PC | UwUCast, from UwUMirror to UwUMirror | Windows sends, all systems receive | H.264, sending also needs an encoder |
 
 **Steps**
 
 | No. | Step | Depends on |
 |---|---|---|
-| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing | nothing |
+| PM1 | Clickable mockup: install it, the phone appears, full screen, in a window, paused, pairing. **Approved by Mini on 2 January 2027, build it like that** | done |
 | PM2 | AirPlay from iPhone, iPad and Mac, picture and sound | L4 and mDNS from D1. A network cable on the PC is enough, only the phone needs Wi-Fi |
-| PM3 | Android through scrcpy, then controlling the phone with mouse and keyboard | L4, `adb` |
+| PM3 | Android: Miracast receiver for phones, and the small app for phones without it. **No control with mouse and keyboard, no `adb`, no scrcpy** (Mini, 2 January 2027) | L4, Wi-Fi with Wi-Fi Direct (6.12b) for Miracast. The app needs only the network and PM4, so it can come first |
 | PM4 | UwUCast between PCs | PM2 |
-| PM5 | Miracast receiver of our own, first over the existing network: Windows PCs can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable. Phones after that | H.264 (L4) and mDNS. Phones usually need Wi-Fi Direct (6.12b) |
+| PM5 | Miracast from Windows PCs over the existing network: they can [send that way](https://learn.microsoft.com/en-us/surface-hub/miracast-over-infrastructure), also over a cable | H.264 (L4) and mDNS |
 
 - **An early trial comes before PM2:** UwUMirror as it is, on NyuOS. It is a Windows program, so it shows what is missing. Its window needs WebView2 (9.3), our own version gets a window of NyuOS instead
-- **Real phones first.** UwUMirror's AirPlay and scrcpy parts were only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
+- **Real phones first.** UwUMirror's AirPlay part was only tested against simulated phones, according to its README. Before anything is ported, Mini's iPhone has to work with UwUMirror on Windows
 - **License:** UwUMirror is AGPL-3.0, NyuOS is "GPL 2 or later". Mini can release the parts Mini wrote under our license too. The FairPlay part (playfair, from UxPlay) is someone else's and GPL 3, so it never goes into the kernel or our shared libraries. The feature stays a program of its own in a package of its own
 - **The FairPlay part is shipped with it, provided it works (decided by Mini, 1 January 2027).** It stays in the separate package under its own license. AirPlay and FairPlay are rebuilt from observation, Apple has not approved it, and it may stop working with any iOS update. H.264 and AAC follow what L4 decides
 - **Google Cast is open:** apps check that a receiver is a genuine Cast device. To be looked into, not promised
@@ -2932,7 +2969,7 @@ Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach
 
 | No. | Step | Depends on |
 |---|---|---|
-| ST1 | Clickable mockup: list, choose, code from the TV, what is being shared, stop | nothing |
+| ST1 | Clickable mockup: done and **approved by Mini on 2 January 2027**, build it exactly like that (`bildschirm-teilen*` in NyuOS-Design under `entwuerfe/2027-01-02`) | nothing |
 | ST2 | Google Cast, picture and sound | mDNS (D1), VP8 and Opus encoders |
 | ST3 | Miracast over the existing network | H.264 encoder, license question from L4 |
 | ST4 | Apple TV and AirPlay | ST3, and a trial whether current devices accept us |
@@ -3053,6 +3090,229 @@ Mini wants all of them built in. Nothing is built yet, apart from exporting wall
 | TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
 | TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
 
+### Screensaver (Mini, 2 January 2027)
+
+Mini wants the picture frame as a real screensaver. Nothing is built. **Off at first,** under "Sperrbildschirm".
+
+- **What it shows:** your photos over the whole screen with the same choice and the same filter as the photo widgets (only real photos, no screenshots), your wallpaper with its effects, a large clock that wanders slowly, the visualizer while music plays. With several screens each shows something else, or one wide picture
+- **Photos in motion:** soft transitions, portrait pictures in pairs, if wanted with place, date and clock. The main subject is never cut off. Zooming is slow, and not at all with "Weniger Bewegung"
+- **When:** after a time of your choice, by moving the pointer into a corner you picked, or at once by search or shortcut. Never during films, presentations, games or while "Wach halten" is on
+- **Ending it:** any key or the mouse. Whether you have to sign in afterwards is a setting, on from the start. Photos can be seen by everybody who walks by, so the same warning as for the lock screen appears
+- **Saving power comes first:** after a while the screen really switches off, on battery straight away. The setting shows both times together, so that the screensaver does not keep a PC awake without need. On OLED screens nothing stays in the same place
+- **Sparing OLED screens (Mini, 2 January 2027: „OLED schonen“):** one switch, on by itself when the screen says it is an OLED, the details under "Mehr anzeigen". NyuOS says "reduces burn-in", never "prevents".
+  - **In the screen saver:** black ground, clock, date and cover wander slowly over the whole area, no large bright area stays, brightness sinks further after a while, pictures change more often. Also a kind "Schwarz", with the clock for a moment at another place now and then
+  - **Every day, without a screen saver:** the picture moves by a few dots without being noticed, the taskbar and other parts that always stand still get a little darker when nothing happens, hiding the taskbar is offered. Never while a game, a film or a drawing program needs the exact picture
+  - **The care of the screen itself** is done by the device, mostly when it is off. NyuOS reminds of it and does not get in its way
+- **Screensavers made for Windows (`.scr`)** are ordinary programs. NyuOS starts them with the known switches (`/s`, `/p`, `/c`), without administrator rights, and treats them like any other program from outside
+
+| No. | Step | Depends on |
+|---|---|---|
+| SV1 | Clickable mockup, with sparing OLED screens. **Approved by Mini on 2 January 2027, build it like that** | done |
+| SV2 | Clock, wallpaper with effects, times, corner, signing in afterwards | nothing |
+| SV3 | Photos | PW2 |
+| SV4 | `.scr` files, visualizer | SV2 |
+| SV5 | Sparing OLED screens, in the screen saver and every day | SV2, the kind of screen from its description (EDID) |
+
+### Network: encrypted DNS, proxy, finding devices, Wake on LAN (Mini, 2 January 2027)
+
+What exists: an address and DNS servers of your own for each network. What is missing is below.
+
+**DNS, encrypted.** Questions about names go out readable today.
+
+- **DNS over HTTPS and DNS over TLS** for each network: off, "when the server can do it", or "only encrypted", which rather finds nothing than asks openly. A choice of known services with who runs them and where, and one of your own by address. NyuOS sends nobody to a service by itself, the provider would see every question
+- **A name server at home stays in charge.** If a Pi-hole or a company server answers, NyuOS does not go past it. It finds out whether this server can be asked encrypted ([DDR, RFC 9462](https://www.rfc-editor.org/rfc/rfc9462)) and then uses that. Internal names and split DNS of a VPN keep their own way
+- **Manage it on one page:** servers and their order, names of your own (the page for `hosts` exists), a test field with the answer, the way it took and the time, emptying the memory. Checking signatures (DNSSEC) as a second step
+- For Windows programs through the usual functions, with `Get-DnsClient…` and `netsh` later
+
+**Proxy.**
+
+- **By hand:** HTTP, HTTPS and SOCKS5, exceptions, not for local addresses, per network, so that the one from work does not get in the way at home. Name and password are stored encrypted
+- **By itself:** settings script by address (PAC), and finding it (WPAD, over DHCP first, then DNS). Finding is on in private and company networks and off in public and unknown ones, because anybody there could slip one in. A script runs in a process without rights, with a time limit, and only learns the address it is asked about. The guard already warns of a proxy that suddenly appears
+- **Companies** can prescribe it (group policy), signing in at the proxy with Kerberos or NTLM comes with the company part
+- Programs get it from `WinHttpGetProxyForUrl`, `WinHttpGetIEProxyConfigForCurrentUser`, `InternetQueryOption` and the registry, all of which honestly refuse or say "none" today. Updates, curl and our own programs use the same
+- The page shows which proxy is used right now, where that comes from, and tests it
+
+**Finding devices in the network.** Today a network drive needs its name typed in.
+
+- "Netzwerk" in "Dateien" shows computers, NAS, printers, media devices and smart home centers with sign and name, a click connects. mDNS, WS-Discovery and SSDP, so it finds what announces itself. **NyuOS never tries out ports or addresses**
+- On only in private networks. Whether others see this PC is a switch of its own, off in public networks, and then no name goes out at all
+- New devices can be reported on request, a device can get a name of your own. What answers is only shown, never opened by itself. The same finder serves printers, sharing, AirPlay and Home Assistant (D1)
+
+**Wake on LAN, easy to set up.**
+
+- **Being woken:** one switch. NyuOS sets up the network card so that only the magic packet wakes it, and checks what it can: card, cable, sleep or switched off. What has to be changed in the BIOS or UEFI is explained with the name of the board, if known, because no program can set that for all. Then a **real test**: the PC goes to sleep and a phone or a second PC wakes it, guided step by step
+- **Waking others:** every device found or in "Verbindungen" can get "Aufwecken", the hardware address comes along by itself. Before connecting to a sleeping PC or NAS, NyuOS offers to wake it, in "Automationen" it is a step
+- **Honest limits:** over Wi-Fi only few devices can do it, from the internet only through a router that forwards it or the phone at home, and a laptop on battery mostly not
+
+| Step | What | Needs |
+|---|---|---|
+| NE1 | Clickable mockup of the four pages | nothing |
+| NE2 | Finding devices (mDNS, WS-Discovery), "Netzwerk" in "Dateien" | multicast, the same as D1 |
+| NE3 | Encrypted DNS and the page for it | nothing, TLS exists |
+| NE4 | Proxy by hand, for system and Windows programs | nothing |
+| NE5 | Proxy by itself: script and finding it | NE4, a small interpreter for the script |
+| NE6 | Waking others | NE2 |
+| NE7 | Being woken, with check and test | sleep on real PCs (8.4), drivers of the network cards |
+
+NE4 belongs to the big gaps, in many companies no program gets to the internet without it.
+
+### Screens: refresh rate, HDR and touch (Mini, 2 January 2027)
+
+Today the PC runs with what its firmware set up at startup, a choice needs the driver for the graphics card (NV4, later AMD and Intel). The page "Bildschirm" then gets all of it, for each screen on its own.
+
+- **Refresh rate:** every rate the screen offers, with what goes together: 144 Hz perhaps only with less resolution or another cable, and the page says so. After changing, NyuOS asks "Bleibt es so?" and goes back after 15 seconds if the picture stays black. NyuOS suggests the highest one that runs cleanly, since many screens stay at 60 Hz without being noticed. On battery it can go down by itself. Several screens run at their own rates
+- **Variable rate (VRR, FreeSync, Adaptive-Sync):** off, for games, or always, with the range of the screen. If it flickers, it can be switched off for one program
+- **HDR:** on, off, or only while a program or film needs it, per screen. How bright it should be: brightness of ordinary windows beside HDR, and setting it up with three test pictures (darkest, brightest, whole area bright), since what screens say about themselves is often wrong. Ordinary pictures keep their colors. What is not real HDR (HDR10, HLG, later Dolby Vision) is called that way. Screenshots of HDR look right
+- **The rest of the page:** resolution, scaling, rotation, color depth and range, color profile, night light, brightness over DDC/CI. Which cable and which standard is in use, in plain words
+- For programs through `EnumDisplaySettings`, `ChangeDisplaySettingsEx`, `DisplayConfig…`, `IDXGIOutput6` and the color spaces of DXGI
+
+**Touch screens.**
+
+- **Setting one up:** NyuOS recognizes it by itself. With several screens you touch each one once, so that it knows which touch belongs to which. Calibrating with a few points if a finger lands beside its place, putting back with one click, going back by itself if nobody answers
+- **Settings:** on and off, showing touches, long press as a right click, gestures with two to four fingers and from the edges, size of the targets, ignoring the palm beside a pen, left- or right-handed. A test area shows all fingers at once
+- **Everywhere:** on-screen keyboard when no real one is there, larger targets in tablet mode (section "Convertibles und Tablets"). Programs get `WM_POINTER`, `WM_TOUCH` and, if they know nothing of it, a mouse
+
+| Step | What | Needs |
+|---|---|---|
+| BS1 | Clickable mockup of the page, with HDR and touch | nothing |
+| BS2 | Resolution and refresh rate, asking and going back | NV4 |
+| BS3 | VRR | BS2 |
+| BS4 | HDR with setting up | BS2, color profiles (F1), 10 bit drawing in the kernel |
+| BS5 | Touch over USB, setting up, gestures | a driver for USB-HID touch, QEMU can imitate one |
+| BS6 | Touch over I2C in laptops | real devices |
+
+Game controllers have their own section with the steps SP1 to SP4.
+
+### Shader cache (Mini, 2 January 2027)
+
+Games and programs bring their shaders in a form that the driver first has to translate for the graphics card. Keeping the finished result avoids stutter and shortens loading. Mini wants a way to manage it.
+
+- **By itself:** one store for the whole system, shared by Direct3D (through DXVK), Vulkan and OpenGL. It is kept apart by graphics card, driver version and program, so a new driver never gets old results. What belongs to an old driver or a removed program is cleaned up
+- **An upper limit** that depends on the drive, can be changed. What has not been used for longest goes first
+- **To see and do:** in "Speicherplatz" a row with the size, behind it each game with its share, "Leeren" for one or for all. The page says that the next start then takes longer. If a game shows wrong pictures or crashes in the driver, NyuOS offers to empty just its store
+- **Translating ahead** while a game is installed or updated, only where the game brings a list of its shaders, paused while playing and on battery
+- **Safe:** each account has its own store, a program only reaches its own part, and a damaged entry is thrown away instead of used
+- Programs that keep a store of their own keep it, NyuOS shows it only if it knows the place
+- Steps: **SC1** row and page as a mockup · **SC2** store, limit and emptying, together with NV and DXVK (L8) · **SC3** translating ahead
+
+### Battery, health of drives, print queue (Mini, 2 January 2027)
+
+**Battery use by program.** Settings, "Energie":
+
+- The course of the last 24 hours and of ten days: charge, when it was charging, screen on, sleep. A click on a stretch shows what ran then
+- **For each program:** its share, in use or in the background, and what it came from: processor, screen, network, graphics, sound, keeping the PC awake. Laptops measure only the whole, so the shares are an estimate, and the page says that. On a PC without a battery the same page shows what uses power
+- **Doing something about it:** a program that needs a lot in the background can be held back or stopped there. A notification only if one stands out clearly, not each time
+- **The battery itself:** how much of its first capacity is left, charging cycles, time left from real use, stopping at 80 percent where the device can do it. Energy saver by itself at a chosen level
+- Steps: **BA1** clickable mockup · **BA2** counting for each program (the network page and "Wohlbefinden" count already) · **BA3** battery values through ACPI · **BA4** limits for charging, per maker
+
+**Watching the health of drives.** Always on, nothing to set up:
+
+- NyuOS reads the values of SSDs (NVMe health log) and hard disks (SMART), also behind USB where the case lets them through, rarely and without waking a sleeping disk
+- **A clear word instead of a table:** "Alles gut", "Im Auge behalten", "Jetzt sichern". What counts are values that really announce a failure: reallocated and pending sectors, uncorrectable errors, spare area and wear of an SSD, its own warning, temperature. The exact numbers and their course are under "Mehr anzeigen"
+- **If something is wrong, a notification that stays,** with the name of the drive, what is on it and two buttons: back up now (section "Sicherung") and show what is affected. In companies also as an entry in the event log and in the admin center
+- **Honest:** many drives fail without a warning, so "Alles gut" is no promise and no replacement for a backup
+- For programs through `DeviceIoControl` (`SMART_RCV_DRIVE_DATA`, `IOCTL_STORAGE_QUERY_PROPERTY`) and WMI. Steps: **HD1** clickable mockup · **HD2** reading and judging, with imitated bad values in QEMU · **HD3** notification and course. HD2 comes together with the drivers for drives (8.2a)
+
+**Print queue.** In "Drucken und Scannen" and by a click on the printer in the info area while something is printing:
+
+- All jobs of all printers: name, program, pages, how far, and why one is waiting ("Papier fehlt", "Drucker ist aus"). Pause, go on, cancel, print again, change the order, move to another printer of the same kind
+- One job that hangs never blocks the others, and cancelling really removes it. After a restart waiting jobs are still there. Everybody sees their own jobs, administrators all of them
+- Windows programs see the same queue: `EnumJobs`, `GetJob`, `SetJob`, and the window of `printui`. Companies get it in `printmanagement.msc`
+- Steps: **DQ1** clickable mockup · **DQ2** queue in the service "Drucken", together with the printing steps · **DQ3** functions for programs
+
+### Icons on the desktop: sort, hide and more (Mini, 2 January 2027)
+
+Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging by hand, renaming, copying and deleting work since 24 December 2026. Mini wanted further ideas taken in as well, the mockup shows them and Mini decides on each there.
+
+- **Sort:** once, or always by itself, by name, kind, size, date or last used, folders first. Snap to a grid or place freely. Where it starts (left, right, top) and how tight. Turning off "always" brings back the places from before
+- **Hide:** all icons by menu or shortcut, or with a double click on an empty spot, which is off at first so nobody loses them by accident. Or by themselves after a while, and while sharing the screen or presenting. Single ones too. Hidden is not deleted, and a small hint says how they come back
+- **Smaller too (Mini, 2 January 2027, after the mockup):** icons from 24 to 128 points, by slider, number, or Ctrl and the wheel, and the distance of the grid on its own, from very tight to wide. Nothing overlaps: the tightest grid follows the size of icon and name, names are shortened before they cover a neighbor
+- **Further ideas:** stacks by kind that open with a click · areas with a name that can be rolled up and take in files by rule ("pictures go here") · a place for each icon per screen, which stays when a screen is unplugged and comes back · save and restore an arrangement · tidy up: shows what has not been opened for months and moves it to a folder, only after asking and with undo · text readable on every wallpaper
+- Nothing ever moves files by itself, areas and stacks only change what is shown
+
+| Step | What | Needs |
+|---|---|---|
+| DI1 | Clickable mockup. **Approved by Mini on 2 January 2027**, with smaller icons, a tighter grid and areas that roll up cleanly | done |
+| DI2 | Menu with sorting, grid, size, hiding | DI1, in `os/windows/dateien/src/desk.rs` |
+| DI3 | Places per screen, saving an arrangement | DI2 |
+| DI4 | Stacks and areas | DI2 |
+
+### What the icons in the taskbar can do (Mini, 2 January 2027)
+
+None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
+
+- **Jump lists:** a right click on an icon shows recently opened and pinned files and the tasks of the program, for example "New window" or "New private window" in a browser. Pinning and removing single entries. Nothing is shown that the history was told to forget, and the list can be switched off. `ICustomDestinationList`, `IApplicationDestinations`, `IApplicationDocumentLists`, `SHAddToRecentDocs`
+- **Progress at the icon:** copying, unpacking, downloading. Running, paused, failed and "no idea how long" look different, not only by color. `ITaskbarList3::SetProgressValue` and `SetProgressState`, and "Dateien" reports its own jobs
+- **Window previews:** hovering shows the live picture of every window of the program, a click opens it, a cross closes it, hovering over a picture shows the window in its place. Windows that forbid pictures of themselves stay empty. With the keyboard too. `DwmRegisterThumbnail`, `DwmSetIconicThumbnail`, tabs of a program through `RegisterTab`
+- **Media control in the preview:** cover, title, back, play, forward under the picture of the player. Buttons of a program through `ThumbBarAddButtons`, otherwise from `SystemMediaTransportControls`, the same source as the pill and the media keys
+- **Counters at the icon:** unread messages as a number, more than 99 as "99+". From `SetOverlayIcon`, the badges of `BadgeUpdateManager` and our own programs. Can be switched off for each program, and "Nicht stören" keeps them still. NyuOS never guesses a number
+
+- **Several screens (Mini, 2 January 2027):** the same taskbar on every screen, that is how it is at first. To choose: open programs only on the bar of the screen where their window is, and dragging a window over takes the icon along. Or a bar of its own for each screen, with its own pinned programs, place, size and clock. Or a bar only on the main screen. If a screen is unplugged, its icons come to the main one and go back later
+
+| Step | What | Needs |
+|---|---|---|
+| TL1 | Clickable mockup of all of it. **Approved by Mini on 2 January 2027, build it exactly like that** (NyuOS-Design, `entwuerfe/2027-01-02/leiste-ausprobieren.html`), with the question for the password of an archive and two screens | done |
+| TL2 | Progress and counters: `ITaskbarList3` and the kernel side at the icon | Git Bash merged |
+| TL3 | Jump lists | TL2 |
+| TL4 | Window previews with closing and keyboard | nothing else |
+| TL5 | Media control, with the media keys | `SystemMediaTransportControls` (U7) |
+| TL6 | Bars for several screens | several screens at all (NV4, or the virtual card in the VM) |
+| TL7 | Pin programs to the taskbar and tell programs about it (Mini, 2 January 2027: browsers keep asking whether they may be pinned). Until now only the start menu can pin. Pinned ones stay in the bar when closed, right click and dragging, order is kept per account. Programs learn it through `Windows.UI.Shell.TaskbarManager` and the folder `User Pinned\TaskBar`. If a program wants to pin itself, NyuOS asks once and remembers a no | nothing, in work, goes before the extras |
+
+TL2 and TL3 belong to the big gaps for Windows programs (Spotify, Discord, browsers and Office use them) and come before the extras.
+
+### Wallpaper that follows the weather (Mini, 2 January 2027)
+
+Mini: „ich hätte gerne auch diesen Hintergrund, der sich mit Tageszeit und Wetter ändert“, for everybody with the effects that exist, and also for our own dynamic pictures, „dass nicht jedes Mal bei Regen das gleich aussieht [...] sondern 'n bisschen natürlicher“. The time of day is built, the weather is not. Off at first.
+
+- **With any wallpaper:** the effects that can already be laid on a picture (snow, rain, fog, leaves, wind, lightning, stars) come and go with the weather outside. In the editor you choose which weather brings which effect, and paint where it lies. So rain can run only behind the window in your picture
+- **Our own pictures get more:** for Brouwersdam and L'Escala a cloudy, a rainy, a foggy and a snowy version, each through the times of day, blended softly as now. Overcast light is flat and grey, so an effect on top of a sunny picture is not enough
+- **Never twice the same:** several pictures for each kind of weather, and the effect itself is put together anew: strength, size of the drops, direction from the real wind, density of the clouds, how long a shower lasts. Drizzle, steady rain and a thunderstorm look different. Changes take minutes, as outside. The same picture does not come on two days in a row
+- **Lightning stays gentle:** only a glow far away, never flashing, and none with "Weniger Bewegung"
+- **Cheap:** still in games, full screen, on battery and while a window covers it. Without motion the picture alone changes
+- **Where the weather comes from:** only when this or a weather widget is on. NyuOS asks a weather service about a rough place, without account or identifier, at most every half hour, and the page says which service and what it gets to know. The place is the one set for the sunrise, typed in by hand if you like. One source for wallpaper, widget and Home Assistant, whose own weather can be used instead. Which service, is decided by licence and privacy, for example the open data of the German weather service. Without internet the time of day goes on alone, NyuOS does not make up weather
+- **Rather too little than too much (Mini, 2 January 2027, after looking at the mockup):** with a clear sky the rays of light were „viel zu übertrieben“, so it is just the picture, at most a soft light. Drops on a pane must not stick: they grow, a few run down, take others along and leave a trail. And everything keeps its size by distance: on the sea far away no single drops are visible, the water only gets dull and rough under veils of rain. Rain and thunderstorms leave **puddles** (wish of Mini): flat ground gets dark and wet, puddles grow in its hollows, mirror the sky and dry slowly afterwards. Snow must look like snow that lies: a closed soft blanket on flat ground, caps on stones and bushes, dark wet edges at the water, nothing splashed about. The mockup looked wrong there, a generated picture of the same place in snow serves as the pattern for it
+- **"Look at it now"** shows every weather at every time of day
+- New pictures are generated from Mini's own photos as before and checked by eye: no people, the main subject whole, no data about the place in the file
+
+| No. | Step | Depends on |
+|---|---|---|
+| WW1 | Clickable mockup: effect per weather, strength, preview. **Approved by Mini on 2 January 2027, build it exactly like that** (NyuOS-Design, `entwuerfe/2027-01-02/hintergrund-wetter-ausprobieren.html`) | done |
+| WW2 | Effects by weather on any wallpaper, chosen by hand at first | the effects on wallpapers (built) |
+| WW3 | The real weather, rough place, source | WW2, choice of the service |
+| WW4 | Cloudy, rainy, foggy and snowy pictures for our own places, several of each | WW3, Mini looks at the pictures |
+
+### Holiday mode (Mini, 2 January 2027)
+
+Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, nicht Easter Egg-mäßig, aber so quasi das Design irgendwie [...] überall so 'n bisschen angepasst ist“. One switch under "Aussehen", **off at first**. When it is on, NyuOS dresses up a little on its own around these days and goes back to normal afterwards. Nothing is built, apart from the falling snow on the lock screen, which can be used again.
+
+| Day | When | What changes |
+|---|---|---|
+| Halloween | from a few days before until 31 October | orange and violet, fog and bats in the distance, the evening comes a little darker |
+| St. Nicholas | the evening of 5 December and 6 December | a boot by the clock with something in it |
+| Christmas | 1 to 26 December | snow on the lock screen, a little snow on the edge of the bar, a string of lights, warm colors, a small door for each day in the calendar |
+| New Year's Eve and New Year | 31 December and 1 January | fireworks at midnight on desktop and lock screen, sparks at the ring of the logo. **Countdown (Mini, 2 January 2027):** from 23:59 on, the last ten seconds large, at midnight „Frohes neues Jahr“ with the new year. On the desktop it lies under the windows, a game or a full screen is never disturbed. The clock must be right for it, so without a checked time there is no countdown. **After that a huge firework (Mini, 2 January 2027: „wirklich so unfassbar viel Feuerwerk, das richtig geil aussieht“):** a show of waves with a finale that fills the sky, many kinds of shells, smoke, light on houses and water. No hard flashes over the whole picture, a key or a click ends it on the desktop, weak computers draw fewer sparks |
+
+- **Wallpapers like photos, no drawn landscapes (Mini, 2 January 2027).** The first mockup had drawn firs and huts, Mini: „einfach nur so zusammen goofy geballert“. String of lights, fireworks, the boot and the switches per day are liked. So: pictures as real as those of Brouwersdam, and the effects lie on top in the same quality. The first photos (empty, dark landscapes) were „immer noch tot“: they need light, color and something that lives, and something in them should move
+- **Photos by real people, nothing made by AI (Mini, 2 January 2027).** All generated pictures, the photo-like and the abstract ones, looked „ultra ekelhaft nach KI generiert“. Mini wants work of a real artist that may be used freely. So: only pictures whose licence allows passing them on with NyuOS (CC0, public domain, CC BY, CC BY-SA), each with name, source and licence, also shown in the settings and in `LIZENZEN`. No recognizable people, no brands. Mini looks at every picture before it goes in
+- **Advent calendar in the calendar (Mini, 2 January 2027: „finde ich gut, aber die müssen am 24. aufhören“):** exactly 24 doors, from 1 to 24 December. The doors of the first mockup were „richtig tote Türchen“: they get depth and together show one picture, today's door glows, opens with a swing and has something of its own inside, those of the coming days stay shut. Appointments stay visible
+- **Sounds for each day (Mini, 2 January 2027):** a whole set for Halloween, St. Nicholas, Christmas and New Year, for example starting up, signing in, connecting and removing a device, notifications, recycle bin. They belong together and are recognizable as the usual NyuOS sound, calculated by ourselves like the others (`klaenge`). Alarms, ringtones and warnings stay as they are, so that nobody overhears them. Can be switched off separately, each one can be listened to. Mini picks them by ear
+- **Only a bit, and the same everywhere:** wallpaper, accent, the ring of the logo, bar, lock screen, calendar, a few sounds. Texts, buttons and places stay where they are, so nobody has to search, and text keeps its contrast. All drawings and sounds are our own
+- **Choose:** each day on its own, and how much: only colors, or colors with decoration and motion, sounds separately. "Look at it now" shows each day at any time of the year
+- **Your own choices go first.** A wallpaper or accent you set yourself stays, the decoration lies on top of it. Afterwards everything is exactly as before, also if the PC was off on the last day
+- **Never in the way:** no motion in games, full screen, presentations, on battery or with "Weniger Bewegung", no sounds with "Nicht stören". No messages and no advertising
+- **It is a theme with a date (TH1),** so later days can be added as files: Easter, carnival, Pride, festivals of other countries and religions, your own birthday. NyuOS does not guess what somebody celebrates, it is chosen. Days that move, such as Easter, are calculated
+
+| No. | Step | Depends on |
+|---|---|---|
+| HM1 | Clickable mockup of all four days, light and dark. **Approved by Mini on 2 January 2027.** Still to be shown: the big fireworks, the 24 doors and the real photos Mini chose | nothing |
+| HM2 | The switch, colors, wallpaper and logo ring by date, going back exactly | TH1 |
+| HM3 | Decoration and motion on bar, lock screen and calendar, fireworks | HM2, effects (6.11) |
+| HM4 | The sets of sounds. **All 24 approved by Mini on 2 January 2027**, they lie in `klaenge/feiertage` (start, sign in, device on and off, notification, bin for each of the four days). Still to do: play them on those days | HM2 |
+| HM5 | More days, your own | HM2 |
+
+HM2 is done when a test goes through a whole year, each day looks right, and on the day after every setting is as it was before.
+
 ### Style the start menu yourself (Mini, 2 January 2027)
 
 Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswählen kann, wie das aussehen soll?“ The model is the Start Menu Styler for Windhawk. There a mod changes the menu of Windows from outside. NyuOS draws its own menu, so this becomes a normal setting that no update breaks. Nothing is built, apart from choosing how the menu opens.
@@ -3072,6 +3332,37 @@ Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswähl
 | SA3 | The presets | SA2 |
 | SA5 | Your own symbol on the start button | nothing, can come first |
 | SA4 | Rounding, transparency, colors, sharing | SA3, TH1 |
+
+### Photo widgets (Mini, 2 January 2027)
+
+Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein Widget haben oder mehrere vielleicht auch, mehrere unterschiedliche, die man vielleicht irgendwie anders designen kann“. They belong to "Fotos" and come and go with it. Nothing is built.
+
+- **Where:** on the desktop, on the lock screen and on the sign-in screen. As many as you like, each with its own pictures and its own look
+- **What they show:** one fixed picture, a picture out of an album, or a random one out of the whole library. Later also favourites and chosen people. Everything "Fotos" is connected to counts, so also a NAS, Immich and iCloud, as soon as those exist (P2, P4, P6)
+- **"A year ago today" (Mini, 2 January 2027):** a widget of its own with pictures from this day in earlier years, with the year and the place on it. Several years can be leafed through. If there is nothing from this very day it takes the days around it and says so, and without any it shows a usual picture instead of an empty card. One click hides a picture, a person or a period for good, because not every memory is a nice one
+- **Only real photos (Mini, 2 January 2027), on from the start:** screenshots, documents, receipts and pictures that are mostly text are left out when a widget picks by itself. So holiday pictures come up and not a photographed letter
+  - **How it decides, all on this PC:** screenshots by where they lie, their name, their size and missing camera data. Documents by the share of text, found with the text recognition NyuOS gets anyway, and by even paper-like areas. It is worked out once per picture when the library is read, not when the picture is shown. What an own server like Immich already knows is used too. A small model only if that turns out too weak in the test
+  - **When in doubt it is left out,** and a picture that has not been checked yet does not come up
+  - "Weggelassen ansehen" shows what was sorted out and why, one click allows a picture again. The fixed picture is never checked, that one was chosen on purpose
+- **"All pictures" always comes with a note,** on the desktop too: private screenshots and documents can show up. With the filter on it says that this is not completely certain
+- **When it changes:** every few minutes, every hour, every day, at each unlocking, or by a click. Random means: no picture comes again before the others had their turn
+- **Looks:** full picture, white border like an instant photo, rounded, circle, several as a collage, a stack to leaf through. Size on the grid of the other widgets (6.14), border, corners, shadow, and place or date of the picture if wanted. The main subject stays visible when cropping, and the crop can be moved by hand
+- **Click** opens the picture in "Fotos". Right click: next picture, not this one again, change album, settings
+- **Lock screen and sign-in: one picture, an album, or all of them, with a clear warning (Mini, 2 January 2027).** Everybody who stands in front of the PC sees these pictures without signing in. That is said next to the choice, and for all pictures NyuOS also advises against it in plain words, but it does not forbid it. An album is preselected, never the whole library. Hidden pictures never appear. A click there opens "Fotos" only after unlocking
+  - Before the sign-in the pictures of an account are still locked. So NyuOS keeps small copies of the next ones outside of that lock, and the warning covers that too. Taking the choice back deletes them
+  - Placed in the editor for lock screen and sign-in, like the clock
+- **No network, no picture missing:** the next ones are kept as small copies, so the widget is never empty and does not wake a NAS for each change. If the chosen picture is gone, it says so and offers another
+- **Cheap:** one picture decoded in the size it is shown, nothing running in between, and standing still while a game or video fills the screen
+
+| No. | Step | Depends on |
+|---|---|---|
+| PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning. **Approved by Mini on 2 January 2027, build it like that** | done |
+| PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1). Screenshots are left out from the start, documents once text recognition exists, until then the note says that they are not recognized yet |
+| PW3 | Lock screen and sign-in, in their editor | PW2 |
+| PW4 | Pictures from NAS, Immich and iCloud, people | P2, then P4 or P6 |
+| PW5 | "A year ago today", with the pictures on this PC first | PW2, the date the picture was taken |
+
+PW2 is done when none of a set of screenshots and letters comes up and hardly any holiday picture is missing. The numbers are published. PW3 is done when a test finds only pictures of the choice before the sign-in, none that are hidden, and no copy any more after taking it back.
 
 ### Rainmeter skins as widgets (Mini, 2 January 2027)
 
@@ -4233,7 +4524,7 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 - Voreingestellt geht alles von selbst. Je Gruppe zur Wahl: „Von selbst“, „Nur laden“, „Nur Bescheid“.
 - System und eingebaute Treiber werden im Hintergrund geladen und vorbereitet. **Neu gestartet wird nie ungefragt,** sondern beim nächsten Herunterfahren oder zur gewählten Zeit. Privat gilt das ohne Ausnahme. Nur in Firmen darf ein Administrator eine Frist setzen (siehe „Updates in Firmen“).
-- Pause bis zu 5 Wochen. Sicherheitsupdates werden trotzdem angezeigt.
+- Pause bis zu einem Datum oder auf unbestimmte Zeit (Mini, 2.1.2027, vorher höchstens 5 Wochen). Sicherheitsupdates sind davon getrennt, siehe „How an update comes“.
 - Nichts Großes bei begrenztem Datenvolumen oder wenig Akku. Beim Spielen ruht alles (Spielmodus).
 
 **Firmware der Geräte selbst** (UEFI, SSD, Dock) ist etwas anderes als ein Treiber, denn ein Fehler kann das Gerät unbrauchbar machen. Sie bekommt später eine eigene Gruppe, kommt nie von selbst und nur auf Klick mit Netzteil. Mögliche Quelle ist der [LVFS](https://lvfs.readthedocs.io/en/latest/intro.html). Hersteller erlauben dort [die Weitergabe an Endnutzer](https://chromium.googlesource.com/chromiumos/overlays/chromiumos-overlay/+/main/licenses/LVFS-Vendor-Agreement-v1). Ob ein System ohne Linux sie abrufen darf, steht dort nicht. Vor dem Bau fragen wir beim Projekt nach.
@@ -4248,6 +4539,26 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 **Fertig ist X1, wenn** ein älteres Firefox und ein älteres VLC über die Seite und über `nyupack upgrade` aktuell werden, ein offenes Firefox offen bleibt und der Eintrag verschwindet, sobald Firefox sich selbst aktualisiert hat. **Fertig ist X2, wenn** ein Update ohne Zutun vorbereitet wird, erst beim Herunterfahren greift und nach zwei Fehlstarts von selbst zurückgeht. **Fertig ist X3, wenn** ein neu angestecktes Gerät ohne Klick läuft und ein abstürzender Treiber von selbst auf die vorige Fassung zurückgeht.
 
 **Testen:** in der VM gegen einen nachgebauten Server: gefälschte Signatur, falsche Prüfsumme, gewechselter Hersteller, ältere Liste, abgelaufene Liste, Teile aus zwei Ständen, zurückgezogene Fassung, Stromausfall mitten im Update, abstürzender Treiber, stummes Gerät, Fehlstart nach dem Update.
+
+#### How an update comes (approved by Mini on 2 January 2027)
+
+Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The page was approved on 26 December 2026, the way from the message to "what is new" was missing. A new clickable mockup shows all of it (step X0, before X1). **Mini approved it on 2 January 2027**, the reminders for security updates are still being added to it.
+
+Settled with it: an older third version stays as long as there is room, so there is a way back while the next one is being put together · the earlier graphics driver always comes along, so that it can go back alone · whoever stays on a version gets security updates for 12 months · in the rescue system a single driver can be taken back without signing in only if NyuOS failed to start before, otherwise a thief could bring back an old gap.
+
+- **Two complete versions of the system** lie on the drive. The update is put together in the second one while you work, and checked there. Restarting only changes over, so it takes as long as any other restart, and there is no screen that says "please do not switch off". If the power fails in the middle, the running version is untouched
+- **Small downloads:** only the parts that changed. Several PCs at home can fetch them from each other if wanted, checked by the same signature
+- **Quiet:** a dot at the settings, a notification only if there is something to do, and in the menu for switching off "Aktualisieren und ausschalten" next to "Nur ausschalten" (the latter not while a security update waits). Only a dangerous gap that is already being used speaks up more clearly, with the reason and a choice
+- **Security updates remind you (Mini, 2 January 2027):** everything can be put off for as long as you like, but for security NyuOS asks again about every three hours whether it suits now
+  - Twice "later" is one click. From the third time on, "later" shows what can happen without the update, and you have to confirm that you know it. Then it is quiet until the next day
+  - Mini first thought of a last time without "later" and then decided for the warning: it stays your choice, and NyuOS never restarts by itself. Only a company can set a deadline
+  - Not during games, full screen, presenting or sharing the screen, but right after
+  - **Put off at most until the PC is switched off or restarted (Mini, 2 January 2027):** then they are installed in any case and it cannot be cancelled. While one is waiting, the menu has no "Nur ausschalten", and it says why. Signing out, locking and sleep stay free. Switching on or off takes hardly longer, because the new version is ready already
+  - Only with a nearly empty battery the PC switches off without it, says so, and does it next time
+  - Updates that need no restart come silently and do not ask
+- **Two channels:** "Stabil" and "Vorschau". Security as soon as it is ready, new things in between, never both mixed in one
+- **Afterwards** a small card with at most three new things, can be switched off. Windows come back if restoring the session is on
+- **If it goes wrong,** the version before starts by itself after two failed starts and NyuOS says what happened
 
 #### Which update broke it? (Mini, 2 January 2027)
 
@@ -4278,7 +4589,7 @@ Entwurf `updates-firma.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 **Drei Arten beim System:** Sicherheit, Fehlerbehebung und Funktion. Die Art steht in der signierten Liste und auf der Seite „Updates“.
 
-**Folge daraus:** Wer Funktionsupdates zurückhält, muss trotzdem Sicherheitsupdates bekommen. NyuOS muss also ältere Fassungen eine Zeit lang weiter mit Sicherheitsupdates versorgen. Wie lange, ist offen und entscheidet Mini. Vorschlag: 12 Monate. Die Arten müssen deshalb schon in 8.3 und X2 getrennt sein, nachträglich geht das kaum.
+**Folge daraus:** Wer Funktionsupdates zurückhält, muss trotzdem Sicherheitsupdates bekommen. NyuOS muss also ältere Fassungen eine Zeit lang weiter mit Sicherheitsupdates versorgen. Das sind 12 Monate (2.1.2027, mit dem Entwurf freigegeben). Die Arten müssen deshalb schon in 8.3 und X2 getrennt sein, nachträglich geht das kaum.
 
 **Programme** haben eine eigene Zeile. winget sagt nicht verlässlich, ob es um Sicherheit geht. Was dringend ist, gibt die Firma von Hand unter „Eilig“ frei.
 
@@ -4537,12 +4848,22 @@ Alt+Leertaste öffnet in Windows-Programmen eigentlich das Fenstermenü. Unsere 
 | Text in Bildern und Scans | ein abfotografierter Garantieschein, siehe unten |
 | Einstellungen | „Mikrofon“ springt zur passenden Zeile (Abschnitt 12) |
 | Dokumentenarchiv | eine Rechnung in Papra oder Paperless-ngx, nur wenn eingeschaltet (Abschnitt 12, Schritt U2) |
+| E-mails (Mini, 2 January 2027) | sender, subject, text and names of attachments, see below |
 | Rechnen und Umrechnen | „15 % von 80“, „20 USD in EUR“ (Kurse nur mit Internet) |
 | Web | öffnet den Standardbrowser mit der gewählten Suchmaschine |
 
 **Alte Namen führen zum Gegenstück (Mini, 31.12.2026):** Wer „Task-Manager“, „Paint“ oder „Finder“ sucht, findet Systemmonitor, Malen und Dateien. Angezeigt wird unser Name, darunter steht nur, was das Programm macht. Namen fremder Programme zeigt NyuOS dabei nirgends, sie sind unsichtbare Suchbegriffe (Mini, 31.12.2026). Die Liste steht in `kernel/src/desktop/start/groups.rs` (`ELSEWHERE`), für Bereiche im Admin Center in `einstellungen/src/search.rs`. Jedes neue eigene Programm bekommt dort beim Einbau seine Namen von Windows und vom Mac, Cove zum Beispiel „Hyper-V“, „VirtualBox“ und „Docker Desktop“. Ist das Original installiert, steht es zuerst.
 
 **Auch finden, was nicht installiert ist (Mini, 31.12.2026):** Zusatzfunktionen und eigene Apps, die gerade fehlen, stehen trotzdem in der Suche, hinter allem Installierten. Ihr Symbol ist grau mit gestricheltem Rand, darunter steht „Nicht installiert“ und die Größe. Enter oder ein Klick installiert sie und öffnet sie danach. Braucht es einen Administrator, fragt NyuOS wie immer. Wer „Hyper-V“ sucht, findet so Cove. Was es noch gar nicht gibt, steht nicht in der Suche. Vorher ein Bild, gebaut wird es mit den Zusatzfunktionen
+
+**E-mails in the search (Mini, 2 January 2027: „Können wir die Spotlight-Suche auch in E-Mails suchen lassen?“):**
+
+- A group of its own with sender, subject, day and the place where the word was found. Enter opens exactly this mail. Also `von:` and `mit Anhang`, and "only mails" with one key
+- **From our own "Mail"** (B1) with everything it keeps on the PC. What only lies on the server is asked there when you press for it, not while typing. UwUMail can hand over its mails the same way, other programs through a small open interface and the one Windows programs know (WF1)
+- **One switch per account,** so that the one from work can stay out. Encrypted mails only if you allow it, since their text would otherwise lie in the index. Drafts and spam stay out
+- The index is encrypted for each account and only the search service hands out results. While the screen is locked or shared, mails do not appear
+- An AI agent does not get mails through the search unless that was allowed on its own
+- Steps: **MS1** mockup in the look of the approved search · **MS2** with the text index (O2) and "Mail" (B1)
 
 Lokale Treffer stehen immer vor dem Web. Weitere Quellen können später als Erweiterungen dazukommen.
 
@@ -4559,6 +4880,18 @@ Pro Ordner und pro Datei einstellbar, auch per Rechtsklick. Unterordner überneh
 - Wird eine Datei ausgeschlossen, verschwinden ihre Daten sofort aus dem Suchindex.
 - Das Windows-Dateiattribut „Inhalt nicht indizieren“ wird beachtet.
 - Jeder Benutzer sieht nur, worauf er Zugriff hat.
+
+### Network drives in the search (Mini, 2 January 2027)
+
+Mini: „Dann sollten wir für die Netzlaufwerke zumindest die Dateinamensuche mit reinmachen.“
+
+- **File names of connected network drives are found from the start,** once the search is switched on. Each drive can be taken out, or only some of its folders. Contents stay off and can be switched on for single folders, because every file would have to be fetched over the network
+- **How the list comes about:** read once in the background, slowly, and only over the home or company network, never over a metered connection or a VPN without asking. After that SMB tells about changes while the drive is connected, and a look now and then catches what was missed. The page shows how old the list is and has "Jetzt neu lesen"
+- **If the NAS can search by itself,** NyuOS asks it instead (Windows servers and Samba with an index can). Otherwise its own list
+- **While the drive is away** its results stay, grey and with "Nicht verbunden". Enter connects, and wakes the NAS if it can be woken (NE6)
+- A hit says on which drive it lies. Local ones come first, and a slow drive never holds the others up
+- Everybody only sees what they may see: the list belongs to the account and its sign-in at the server, is encrypted, and goes when the drive is removed
+- Steps: **NS1** row and switches in the mockup of the search · **NS2** list of names for SMB (exists since 30 December 2026), together with the search service for file names · **NS3** asking the server itself
 
 ### Text in Bildern und Scans (Wunsch vom 26.12.2026)
 
@@ -5790,7 +6123,7 @@ Alles, was man bei Windows unter „Windows-Features aktivieren oder deaktiviere
 | Virtuelle Maschinen | Hyper-V samt Verwaltung und PowerShell, VM-Plattform, Hypervisor-Plattform, überwachter Host, Gerätetreiber für den Gastkern | entfernte Server verwalten ab HV1, eigener Hypervisor ganz am Ende | HV1–HV3 |
 | Linux | Windows-Subsystem für Linux | Schicht für Linux-Programme (Etappe 11), WSL 2 erst mit dem Hypervisor | Etappe 11 |
 | Remotedesktop | Anwendungsserver | einzelne Programme aus der Ferne, nach RD2 | nach RD2 |
-| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM5 and ST5, section 12). Schriften nur freie | WF2 |
+| Nachladbar | Fax und Scan, Drahtlose Anzeige, Grafiktools, Schrittaufzeichnung, Sprachpakete mit Handschrift, Texterkennung, Vorlesen und Spracheingabe, zusätzliche Schriften | Scannen gehört zum Drucken. Drahtlose Anzeige braucht WLAN (PM3 and ST5, section 12). Schriften nur freie | WF2 |
 
 - **WF1** schnell und oft gebraucht, dazu die Seite selbst und die Befehle. **WF2** Alltag in Firma und Entwicklung. **WF3** Dienste und fester Einsatz. **WF4** selten
 - Mit WF1 kommt die Seite „Zusatzfunktionen“. Der Entwurf ist vom 31.12.2026 und freigegeben (Mini, 31.12.2026). „Virtuelle PCs“ heißt darin „Cove“ und wird als Hypervisor für VMs und Container beschrieben: `entwuerfe/2026-12-31/zusatzfunktionen*.png` in NyuOS-Design. Sie zeigt Gruppen mit einem Satz Erklärung statt einer Liste aus 130 Namen, den Windows-Namen findet man in den Einzelheiten
@@ -5947,8 +6280,16 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 - **Everything except the small start part is encrypted,** also swapped memory and hibernation (I2). AES-XTS with 256 bits per key, done by the processor. What that costs is measured and published
 - **We write the code, but do not invent a format.** Proposal: LUKS2, which is described openly. Then a Linux stick can rescue the data if NyuOS is broken. The password is made slow to guess with Argon2id
-- **Unlocking, one or more at a time:** PIN with the TPM chip (recommended for laptops), password, security key, or the TPM alone. The TPM alone is convenient but weaker, as the PC then unlocks itself up to the sign-in. The setup says so in plain words
-- **Recovery key:** shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
+- **Only one sign-in, as with Windows 11 (Mini, 2 January 2027, replaces the PIN at start as the usual way):** the TPM chip gives the key by itself to an unchanged, signed start. The PC goes straight to the normal sign-in, nothing else is asked
+  - **Without a TPM** one password at the very start opens the drive and signs in as well, so it is asked once here too
+  - **More protection, off at first:** an additional PIN at start, or a security key. The settings say what it is for: it also helps against somebody who takes the whole PC and has the equipment to read the chip's answer or the memory
+  - **What the usual way protects, in plain words:** a drive that was taken out, and starting from a foreign stick. On the started PC it is the sign-in that protects. So it must hold: wrong PINs are counted by the chip, and ports that reach into memory stay shut before the sign-in (IOMMU)
+  - **If something about the PC changed (Mini, 2 January 2027: nobody wants to type a long code after a BIOS update):**
+    1. Mostly nothing is asked. The key is tied to a signed start, not to every detail of the firmware. Microsoft describes [the same difference](https://learn.microsoft.com/windows/security/operating-system-security/data-protection/bitlocker/faq): a drive that relies on Secure Boot (PCR 7) gets through firmware updates, one tied to the whole firmware asks for the recovery key
+    2. If it does not fit any more but the chip is the same, **the usual PIN or password of the sign-in is enough**. This is a second way into the chip, which counts wrong tries and blocks. If Secure Boot is off, NyuOS says before that somebody could read along
+    3. Only with a new or emptied chip (a new mainboard for example), or after too many wrong tries, the recovery key is needed
+  - **Recovering is scanning:** hold the QR code in front of the camera, or plug in the stick. Only if neither works, type **eight words**, completed after three or four letters. That needs the camera in the start part, so a driver for USB cameras there. Without a camera the stick comes first
+- **Recovery key:** a random number of about 104 bits, slowed down with Argon2id, as a QR code and as eight words from a list of 8192. Always both together, wherever it is kept, and "try it now" scans it once. Shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
 - **Put the recovery key somewhere quickly (Mini, 2 January 2027: „zum Beispiel auf dem Handy ablegen“).** "Where do you want to keep it?", several are possible:
   - **Phone:** scan a code on the screen with the camera. It holds only the key and the name of the PC as text, no address, so nothing goes through a network and no app is needed. Best kept in the password app of the phone. NyuOS advises against a photo, because photos often end up in a cloud. Once phone pairing exists, one tap is enough, encrypted from device to device
   - **Password manager** on this PC, if it also exists on another device. **USB stick** as a file. **NAS** or another device of your own. **Printing** and writing down
@@ -5962,7 +6303,7 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 **BitLocker drives from Windows**
 
-- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key**, or takes a key file from a stick. Also BitLocker To Go on USB sticks
+- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key** (this length is given by the format, it can be scanned too if NyuOS made a code of it), or takes a key file from a stick. Also BitLocker To Go on USB sticks
 - **Drives that only the TPM unlocks** always need the recovery key in NyuOS, because the chip gives the key to Windows only. NyuOS explains where it can be found
 - First **reading only**, writing once NTFS writing has proven itself (8.2c). All common kinds: AES-XTS and AES-CBC with 128 and 256 bits, the old one with Elephant diffuser after that
 - The key stays in memory until the drive is removed, "remember on this PC" only if wanted and protected by your account. NyuOS never changes the protection of the Windows drive
@@ -5970,12 +6311,12 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 | No. | Step | Depends on |
 |---|---|---|
-| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien" | nothing |
+| VL1 | Clickable mockup: switching on, recovery key, unlocking at start, BitLocker drive in "Dateien". **Approved by Mini on 2 January 2027, build it exactly like that** | done |
 | VL2 | AES-XTS and Argon2id in `os/krypto`, checked with the official test values | nothing |
 | VL3 | Read BitLocker drives with password and recovery key | VL2, reading NTFS (8.2c) |
 | VL4 | Encrypted drive of our own, unlock with password and recovery key | VL2, Btrfs (8.2b) |
 | VL5 | Encrypt the drive NyuOS starts from, during setup and later | VL4, 8.3 |
-| VL6 | TPM with PIN, security key | VL5, TPM |
+| VL6 | The TPM unlocks by itself up to the sign-in (the usual way). After that the additional PIN and the security key | VL5, TPM (E4), signed and measured start |
 | VL7 | Write to BitLocker drives | VL3, writing NTFS |
 
 VL3 is done when drives made on a real Windows 11 open with both ways, every file has the same checksum, and a wrong key is refused. VL5 is done when the drive in another PC shows nothing readable, and a power failure while encrypting loses nothing. Before the first public version somebody from outside should look at it.
