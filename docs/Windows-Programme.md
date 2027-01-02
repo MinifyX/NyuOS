@@ -46,6 +46,7 @@ Alte Programme rechnen mit 32 Bit. Für sie gibt es alle Bibliotheken ein zweite
 | `msvcrt`, `msvcp140` | Laufzeit für C und C++, auch für ältere Jahrgänge |
 | `ws2_32`, `winhttp`, `wininet` | Netzwerk |
 | `crypt32`, `bcrypt`, `secur32` | Zertifikate und Verschlüsselung |
+| `vulkan-1` | Findet einen Vulkan-Treiber und reicht die Aufrufe weiter. Ohne Treiber meldet sie, dass es kein Gerät gibt |
 | `sysmisc` | Viele kleine Bibliotheken in einer, der Lader ordnet die Namen zu |
 
 Die `user32` kümmert sich selbst um Knöpfe und Textfelder. Der Kernel kennt nur ganze Fenster.
@@ -59,6 +60,8 @@ WebView2 zeigt die Seite eines Browsers mitten in einem Programm. Der Browser l�
 - Ein eingehängtes Fenster darf selbst welche enthalten, bis zu acht Ebenen tief. Browser brauchen das für das Fenster ihres Zeichenprozesses.
 
 Ohne Grafikkarte zeichnen Browser ihre Seite mit dem Prozessor und geben das fertige Bild an DXGI, Direct3D 11 und DirectComposition. `sysmisc/src/surfaces.rs` kann genau das: Bilder anlegen, kopieren und im Fenster austauschen. Das Gerät bekommt nur, wer ausdrücklich ohne Grafikkarte auskommt (WARP) und keine Stufe verlangt. Alle anderen hören weiter, dass es keine Grafikkarte gibt.
+
+Bringt ein Programm in seinem Ordner eine eigene `d3d11.dll`, `d3d12.dll` oder `dxgi.dll` mit, lädt NyuOS diese statt der eigenen, wie Windows. So arbeitet etwa DXVK. Es braucht dafür einen Vulkan-Treiber, und den bringt NyuOS noch nicht mit. Treiber stehen wie bei Windows in der Registry unter `SOFTWARE\Khronos\Vulkan\Drivers`.
 
 ## Textdienste
 

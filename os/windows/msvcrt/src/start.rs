@@ -477,7 +477,7 @@ pub unsafe extern "C" fn _lock(number: i32) {
 pub unsafe extern "C" fn _unlock(number: i32) {
     ntdll::RtlLeaveCriticalSection(LOCKS.0[number as usize % 64].get().cast());
 }
-/// The lock that `setlocale` and the C++ library share
+/// The lock that `setlocale` and the C++ library share. Parts of the C library that programs bring along hold it while they read the settings for a language.
 const LOCALE: i32 = 4;
 #[bridge::export]
 pub unsafe extern "C" fn _lock_locales() {

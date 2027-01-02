@@ -12,4 +12,13 @@ fn main() {
     for name in calls.iter().chain(&["RtlCaptureContext", "memcpy", "memmove", "memset", "memcmp"]).chain(others) {
         println!("cargo:rustc-link-arg=/EXPORT:{name}");
     }
+    // Helpers that compilers call by themselves. Programs that translate code while they run (LLVM) look them up here by name.
+    let helpers: &[&str] = if is_32 {
+        &["_chkstk", "_alloca_probe=_chkstk", "_alloca_probe_8", "_alloca_probe_16", "_allmul", "_alldiv", "_allrem", "_alldvrm", "_aulldiv", "_aullrem", "_aulldvrm", "_allshl", "_allshr", "_aullshr"]
+    } else {
+        &["__chkstk"]
+    };
+    for name in helpers {
+        println!("cargo:rustc-link-arg=/EXPORT:{name}");
+    }
 }

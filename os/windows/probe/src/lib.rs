@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(non_snake_case, clippy::missing_safety_doc)]
 extern crate alloc;
+mod vulkan;
 use alloc::{format, vec::Vec};
 use client::kernel32::*;
 use com::{guid, Guid, Table, NO_INTERFACE, OK, UNKNOWN};
