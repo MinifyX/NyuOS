@@ -2,12 +2,19 @@
 
 > NyuOS ist ein eigenes Betriebssystem von MinifyX, geschrieben in Rust. Es hat einen eigenen Kernel, braucht kein Linux und soll Windows-Programme ohne Änderungen starten.
 
-Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code ist offen, steht unter der GPL und liegt auf GitHub: https://github.com/MinifyX/NyuOS. MinifyX baut nebenbei weiter daran, ohne Garantie, wie schnell es vorangeht. Wer einen Teil übernehmen möchte, kann sich unter nyuos@nyuos.de melden. Hintergründe und Mauszeiger gibt es schon zum Herunterladen.
+Stand: Januar 2027, frühe Entwicklung. Es gibt noch keinen Download. Der Code ist offen, steht unter der GPL und liegt auf GitHub: https://github.com/MinifyX/NyuOS. MinifyX baut nebenbei weiter daran, ohne Garantie, wie schnell es vorangeht. Wer einen Teil übernehmen möchte, kann sich unter nyuos@nyuos.de melden. Hintergründe und Mauszeiger gibt es schon zum Herunterladen.
 
 ## Was läuft
 
 - Notepad++ und 7-Zip mit seinem Dateimanager, unverändert
 - PuTTY, auch mit SSH-Verbindungen
+- Git und Node.js in der Konsole, die Git Bash auch in ihrem eigenen Fenster. Dort zeigt `git log` nur mit `--no-pager` etwas an
+- Visual Studio Code: Dateien öffnen, schreiben, speichern, suchen und das eingebaute Terminal mit der Eingabeaufforderung. PowerShell fehlt noch
+- VLC spielt Filme mit H.264 und VP9 und Musik als MP3 mit Ton, in der virtuellen Maschine manchmal mit kurzen Lücken
+- Discord nur bis zum Startfenster. Anmelden, Chats und Anrufe sind nicht geprüft
+- „Dateien“ entpackt ZIP, 7z, RAR ab Fassung 2.9, TAR, GZ, BZ2, XZ, ZST, CAB und ISO und packt ZIP und 7z, auch mit Kennwort
+- Programme lassen sich an die Leiste oder ans Dock anheften
+- Equalizer fürs Mikrofon mit Vorlagen, in den Einstellungen. Mit einem echten Mikrofon noch nicht geprüft
 - „Fotos“ mit Zeitleiste, Alben, Favoriten, Import und Bearbeiten, ohne das Original anzufassen. Bisher für JPEG und PNG auf dem PC
 - „Dateien“ mit Vorschau rechts oder groß mit der Leertaste: Bilder, PDF, Text, Markdown, Word, Excel, PowerPoint, OpenDocument und CSV, ohne ein Programm zu öffnen. Videos fehlen noch
 - Tags für Dateien und Ordner, in „Dateien“ und in der Suche über den ganzen Bildschirm (`#rechnung router`). Ordner bleiben, wie sie sind
@@ -35,7 +42,7 @@ Stand: Dezember 2026, frühe Entwicklung. Es gibt noch keinen Download. Der Code
 - Ordner auf einem NAS oder anderen PC als Laufwerk, über SMB 2.1 bis 3.1.1, signiert oder verschlüsselt. Verbunden wird in „Dateien“ unter „Netzwerk“ oder in der Konsole mit `net use`
 - MSI-Pakete: installieren, reparieren und entfernen, auch mit den Fenstern aus dem Paket. Geprüft bisher nur mit eigenen Paketen, Patches und Aktionen in VBScript oder JScript fehlen noch
 - .NET Framework: Einfache Programme mit und ohne Fenster liefen im Versuch, wenn Wine Mono eingerichtet ist. Von selbst richtet NyuOS es noch nicht ein, WPF geht noch nicht, .NET 5 und neuer ist nicht ausprobiert
-- MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren und stehen danach im Startmenü. Apps mit begrenzten Rechten und Pakete aus dem Microsoft Store gehen noch nicht
+- MSIX-Pakete: Ein Doppelklick auf .msix, .appx oder ein Bündel zeigt Hersteller und Rechte, erst danach wird installiert. Gewöhnliche Programme im Paket lassen sich installieren und stehen danach im Startmenü. Auch unverschlüsselte Pakete mit einer Unterschrift aus dem Microsoft Store gehen, geprüft mit NanaZip, dessen Hauptfenster noch fehlt. Apps mit begrenzten Rechten gehen noch nicht
 - Die ersten Installer und 32-Bit-Programme
 - Fenster, Taskleiste, Startmenü, Suche mit Rechner in der Mitte des Bildschirms, Mitteilungen, Kontrollzentrum, Zwischenablage, Skalierung für hochauflösende Bildschirme, mehrere Bildschirme frei anordnen, animierter Übergang vom Sperrbild zum Schreibtisch in sechs Fassungen
 - Die Suche kennt Namen von Windows und vom Mac: „Task-Manager“ findet den Systemmonitor, „Paint“ findet Malen, „Finder“ findet Dateien. Einen Tippfehler in Programmen und Einstellungen verzeiht sie
@@ -72,7 +79,7 @@ Entwickelt und getestet wird zurzeit in einer virtuellen Maschine.
 
 ## Was geplant ist
 
-- Reihenfolge: als Nächstes die großen Lücken für Windows-Programme, also VLC, VS Code, Discord und Spotify, dann mehr Videoformate, DirectX 9 bis 11 zuerst ohne Grafikkarte, .NET mit WPF, Office und danach 3D mit Grafikkarte. Danach kommen Paketverwaltung, echte Drucker, WLAN und Bluetooth und die Installation auf echten PCs
+- Reihenfolge: als Nächstes die großen Lücken für Windows-Programme, also Discord hinter dem Startfenster und Spotify, dann mehr Videoformate, DirectX 9 bis 11 zuerst ohne Grafikkarte, .NET mit WPF, Office und danach 3D mit Grafikkarte. Danach kommen Paketverwaltung, echte Drucker, WLAN und Bluetooth und die Installation auf echten PCs
 - Umsteigen von Windows und vom Mac: Beim Einrichten holt NyuOS die Daten von der angesteckten alten Festplatte (bei BitLocker mit dem Wiederherstellungsschlüssel) oder vom laufenden alten Rechner per LAN oder WLAN, ohne Internet und ohne Konto. Dazu ein kleines Programm für Windows, das NyuOS auf demselben PC daneben einrichtet. Windows bleibt, bis man es selbst entfernt. Noch nicht angefangen
 - Beleuchtung: Tastatur, Maus, Lüfter, RAM und Mainboard mit OpenRGB, ohne Programm des Herstellers
 - Ton: mehrere Ausgaben und mehrere Mikrofone zugleich, 3D-Ton über Kopfhörer, Künstlermodus ohne jede Bearbeitung, eigene Mischung für den Stream, eingebautes Soundboard für eigene Klangdateien, Mischpulte wie RØDECaster Pro II und GoXLR ohne Programm des Herstellers, Regler über MIDI und Stream Deck, ASIO, Bluetooth-Kopfhörer mit gutem Klang im Gespräch. Aufnehmen geht schon, NyuOS fragt vorher je Programm

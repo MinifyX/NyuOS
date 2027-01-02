@@ -1,12 +1,15 @@
 # What works
 
-As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
+As of January 2, 2027. Everything here applies to NyuOS in a virtual machine.
 
 ## This works
 
 **Windows programs**
 
-- Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY. Git, Git Bash and Node.js run in the console too. The separate window of Git Bash does not open yet.
+- Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY. Git, Git Bash and Node.js run in the console too. Git Bash also opens in its own window. `git log` shows nothing there yet, `git --no-pager log` works. In the console both do.
+- Visual Studio Code opens files, edits, saves and searches. Its built-in terminal runs with the command prompt, PowerShell is still missing.
+- VLC plays films in H.264 and VP9 and music as MP3, also full screen. In the virtual machine the sound sometimes has short gaps.
+- Discord gets as far as its starting window. Nobody has signed in there yet, so chats and calls are untested.
 - Programs that use AVX and AVX2. AVX-512 is still missing.
 - Programs that draw with Direct2D and DirectWrite, for now on the processor. Direct2D 1.1 and newer is missing.
 - Scripts with `.bat` and `.cmd`.
@@ -15,6 +18,7 @@ As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
 
 - A setup at the first start: keyboard, time zone, account, name of the PC, look and protection.
 - Windows, taskbar or dock, start menu, search with a calculator, notifications, control center and settings.
+- Programs can be pinned to the taskbar or the dock.
 - Sharp display on high-resolution screens and several screens.
 - Light, dimmed or dark: by hand, by time of day or by the position of the sun. The wallpaper fades from the picture for the day to the one for the evening. Browsers and websites follow along.
 - Effects for desktop and lock screen that you paint onto the picture: water sways, snow falls, a line glows.
@@ -25,6 +29,7 @@ As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
 **Own programs**
 
 - "Dateien" (Files) with a home page for drives, recently used items and favorites, plus photos, system monitor and admin center with device manager.
+- "Dateien" unpacks ZIP, 7z, RAR, TAR, GZ, BZ2, XZ, ZST, CAB and ISO and packs ZIP and 7z, with a password too. RAR files from before version 2.9 do not work.
 - "Speicherplatz" (Disk usage), which shows what takes up space and cleans up old files. If a drive runs low, you get a notification.
 - A command line with tabs, its own `cmd.exe` and SSH (with it you control other computers remotely).
 - "Automationen" (Automations): workflows made of blocks that run on their own at a set time or when a file, drive or program shows up.
@@ -49,10 +54,10 @@ As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
 | Browsers | Chrome, Brave, Firefox, Zen, Vivaldi and Opera can be installed. Firefox, Zen, Chrome, Brave, Opera and Vivaldi start and show pages from the internet, including emojis. Videos play too, with sound, but not everywhere: Instagram does not work in Firefox yet. Edge can be installed too and shows its start page, nothing more is tested there yet. All of them still draw without a graphics card, and extensions are untested. |
 | Installers | Do not run reliably yet. NyuOS installs, repairs and removes MSI packages (the package format of Windows), so far only tested with our own packages. It shows a package's own windows too. Patches and actions in VBScript or JScript are still missing. The Spotify installer finishes, then Spotify starts and shows its sign-in window. Signing in and playing music have not been tested yet. MSIX packages with ordinary programs can be installed and then show up in the start menu. Unencrypted packages with a signature from the Microsoft Store work too, tested with NanaZip. Its commands for the console run, for example `NanaZipC`, and the windows of `NanaZipG`. Its main window does not open, because NyuOS lacks the XAML interface for it. |
 | Programs using .NET | The groundwork is there: simple programs for the .NET Framework, with and without windows, ran in our trials. They need Wine Mono for that, and NyuOS does not set it up by itself yet. Without it, NyuOS tells you that .NET is missing. Programs using WPF do not work yet, .NET 5 and newer is untested. |
-| Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. HDMI, USB and Bluetooth are still missing. |
+| Sound | Programs and browsers play sound, several at once. Volume for everything, for every program and if you want for four channels, plus easier to understand conversations and games. NyuOS has its own sounds, and each one can be replaced, made quieter or turned off. So far this has only been tested in the virtual machine. Recording works through the PC's microphone jack, but no real microphone has been tested yet. There is an equalizer for it in the settings. HDMI, USB and Bluetooth are still missing. |
 | Printing and scanning | Programs can save their pages as PDF, with text you can select. Real printers and scanning are still missing. |
 | Wi-Fi and Bluetooth | Missing. |
-| 3D and games | Still missing for programs. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
+| 3D and games | Still missing for programs. A program that brings its own Direct3D and a Vulkan driver can draw with them, NyuOS ships neither yet. In the virtual machine NyuOS itself can already use 3D on the graphics card, turned off by default. |
 | Real PCs | Hardly tested. Only network cards from Intel work there. |
 | Malware protection | Checks programs and watches their behavior, but has no detection lists for real malware yet. |
 | Signing in | Only with password or PIN. |
