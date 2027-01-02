@@ -2933,7 +2933,7 @@ Mini: „Es wäre richtig, richtig geil, wenn ich meinen [NyuOS]-Rechner einfach
 
 | No. | Step | Depends on |
 |---|---|---|
-| ST1 | Clickable mockup: list, choose, code from the TV, what is being shared, stop | nothing |
+| ST1 | Clickable mockup: done and **approved by Mini on 2 January 2027**, build it exactly like that (`bildschirm-teilen*` in NyuOS-Design under `entwuerfe/2027-01-02`) | nothing |
 | ST2 | Google Cast, picture and sound | mDNS (D1), VP8 and Opus encoders |
 | ST3 | Miracast over the existing network | H.264 encoder, license question from L4 |
 | ST4 | Apple TV and AirPlay | ST3, and a trial whether current devices accept us |
