@@ -38,7 +38,7 @@ impl Font {
         let mut given = [0; 32];
         given[..31].iter_mut().zip(name.encode_utf16()).for_each(|(to, unit)| *to = unit);
         let name = name.to_ascii_lowercase();
-        let fixed = ["consol", "courier", "fixed", "mono", "terminal"].iter().any(|part| name.contains(part));
+        let fixed = is_fixed(&name);
         // Negativ zählt das Geviert, positiv die ganze Zeile mit Abstand.
         let size = match sizes[0] {
             0 => Font::DEFAULT.size,
@@ -735,15 +735,34 @@ pub struct ListedMetrics<T> {
 type Work = unsafe extern "system" fn(*const u8, *const u8, u32, nt::SignedWord) -> i32;
 /// Zählt unsere beiden Schriften auf, mit Namen auch jede Stärke davon. Jeder andere Name wird zwar ersetzt, steht aber nicht in
 /// der Liste.
+/// Names from Windows our fonts stand in for, the same as in GDI+ and in `schriftnamen.py`. Like the substitutes of Windows they are only
+/// found by name and are missing in the list of all.
+const SUBSTITUTED: [&str; 30] = ["Arial", "Helvetica", "Segoe UI", "Tahoma", "Verdana", "Calibri", "Microsoft Sans Serif", "MS Sans Serif",
+    "MS Shell Dlg", "MS Shell Dlg 2", "Consolas", "Courier New", "Courier", "Lucida Console", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Yu Gothic UI",
+    "Yu Gothic", "Meiryo UI", "Meiryo", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft YaHei UI", "Microsoft YaHei", "SimSun",
+    "Microsoft JhengHei UI", "Microsoft JhengHei", "Malgun Gothic", "Segoe UI Emoji"];
+fn is_fixed(name: &str) -> bool {
+    ["consol", "courier", "fixed", "mono", "terminal"].iter().any(|part| name.contains(part))
+}
 unsafe fn list(wanted: &[u16], work: Work, parameter: i64, wide: bool) -> i32 {
     const TRUETYPE: u32 = 4;
     let wanted: Vec<u16> = until_zero(wanted).iter().map(|&c| if (65..=90).contains(&c) { c + 32 } else { c }).collect();
+    let is_wanted = |name: &str| name.to_ascii_lowercase().encode_utf16().eq(wanted.iter().copied());
+    let asked = SUBSTITUTED.into_iter().find(|name| is_wanted(name));
     let mut result = 1;
     for (console, weight) in [(false, 400), (false, 700), (true, 400), (true, 700)] {
-        let font = Font { console, weight, size: 32, ..Font::DEFAULT };
-        let named = font.name().to_ascii_lowercase().encode_utf16().eq(wanted.iter().copied());
+        let mut font = Font { console, weight, size: 32, ..Font::DEFAULT };
+        let named = match asked {
+            Some(asked) => is_fixed(&asked.to_ascii_lowercase()) == console,
+            None => is_wanted(font.name()),
+        };
         if if wanted.is_empty() { weight != 400 } else { !named } {
             continue;
+        }
+        if let Some(asked) = asked {
+            let ((sizes, flags), mut name) = (font.numbers(), [0; 32]);
+            name.iter_mut().zip(asked.bytes()).for_each(|(to, c)| *to = c.into());
+            font.given = Some((sizes, flags, name));
         }
         let (dc, object) = (dc::CreateCompatibleDC(0), gdi().add(Object::Font(font)));
         dc::SelectObject(dc, object);

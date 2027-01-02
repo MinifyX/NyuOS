@@ -323,6 +323,11 @@ unsafe extern "system" fn count(font: *const u16, _: *const u8, _: u32, sum: nt:
     *sum = name.iter().take_while(|&&c| c != 0).fold(*sum + 1, |sum, &c| sum.rotate_left(5) ^ u64::from(c));
     7
 }
+unsafe extern "system" fn differ(font: *const u16, _: *const u8, _: u32, others: nt::SignedWord) -> i32 {
+    let name = core::slice::from_raw_parts(font.add(14), 13);
+    *(others as usize as *mut u64) += u64::from(!name.iter().copied().eq("MS Shell Dlg\0".encode_utf16()));
+    8
+}
 /// A terminal asks for all fonts without saying anything about them.
 unsafe fn listing(dc: u64, out: &mut String) {
     let mut any = [0; 92];
@@ -330,6 +335,11 @@ unsafe fn listing(dc: u64, out: &mut String) {
     let mut sums = [0u64; 2];
     let first = EnumFontFamiliesExW(dc, null(), count, &raw mut sums[0] as usize as i64, 0);
     let second = EnumFontFamiliesExW(dc, &any, count, &raw mut sums[1] as usize as i64, 0);
+    // This one is no font, another one stands in for it. It is listed under the name that was asked for.
+    "MS Shell Dlg".bytes().enumerate().for_each(|(i, c)| any[28 + 2 * i] = c);
+    let mut others = 0u64;
+    let third = EnumFontFamiliesExW(dc, &any, differ, &raw mut others as usize as i64, 0);
+    *out += &format!("stand-in: {third} {others}\n");
     *out += &format!("fonts without a wish: {first} {second} {} {}\n", sums[0] == sums[1], sums[0] != 0);
 }
 pub unsafe fn run() -> String {
