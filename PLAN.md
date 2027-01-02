@@ -3271,7 +3271,7 @@ Mini: „ich hätte gerne auch diesen Hintergrund, der sich mit Tageszeit und We
 
 | No. | Step | Depends on |
 |---|---|---|
-| WW1 | Clickable mockup: effect per weather, strength, preview | nothing |
+| WW1 | Clickable mockup: effect per weather, strength, preview. **Approved by Mini on 2 January 2027, build it exactly like that** (NyuOS-Design, `entwuerfe/2027-01-02/hintergrund-wetter-ausprobieren.html`) | done |
 | WW2 | Effects by weather on any wallpaper, chosen by hand at first | the effects on wallpapers (built) |
 | WW3 | The real weather, rough place, source | WW2, choice of the service |
 | WW4 | Cloudy, rainy, foggy and snowy pictures for our own places, several of each | WW3, Mini looks at the pictures |
