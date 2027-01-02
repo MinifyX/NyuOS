@@ -1667,6 +1667,13 @@ impl Volume {
                 let _ = self.set_text_value(&value, EXPAND, &usual).and_then(|()| self.set_text_value(&format!(r"{home}\{}\={name}", PLACE_KEYS[1]), TEXT, &whole));
             }
         }
+        // Git Bash asks here before it runs programs inside a pseudo console. For that it looks into the one Windows makes, and ours is built
+        // differently. With this it uses its own pipes instead of reporting an error at every command. Whoever changes it keeps that.
+        let value = format!(r"{home}\Registry\Console\=ForceV2");
+        if self.number_value(&value).is_none() {
+            self.make_folder(&format!(r"{home}\Registry\Console"))?;
+            let _ = self.set_number_value(&value, 0);
+        }
         // Wie bei Windows: Was Programme sich merken, steht nicht zwischen den eigenen Sachen.
         let hidden = Change { attributes: Some(FILE_ATTRIBUTE_HIDDEN), ..Change::default() };
         self.make_folder(&format!("{home}\\AppData"))?.change(&hidden)

@@ -853,6 +853,8 @@ pub fn test() {
     assert!(open(r"C:\Benutzer\Nutzer", &mia) == Err(Status::ACCESS_DENIED) && open(PLACE, &Token::system()).is_err(), "Konten sind lesbar");
     assert!(format!("{}", Sid::account(id)) == "Mia" && environment(&mia, true).contains("USERPROFILE=C:\\Benutzer\\Mia\0"));
     assert!([&user.token(), &user.token().elevated(), &mia, &Token::system()].map(elevation_type) == [3, 2, 1, 1], "Art der Erhöhung falsch");
+    // Git Bash leaves pseudo consoles alone
+    assert!(fat::number_value(r"C:\Benutzer\Mia\Registry\Console\=ForceV2") == Some(0));
     // Eigene Variablen: Der ganze PC zuerst, dann der Benutzer. Mit allen Rechten zählt nur, was ein Administrator bestimmt hat.
     let line = |name: &str, value: &str| (String::from(name), String::from(value));
     let more = [Vec::from([line("Path", r"%SystemRoot%\System32\;C:\Werkzeug"), line("SPRACHE", "de")]), Vec::from([line("path", r"%USERPROFILE%\bin;c:\werkzeug\"), line("sprache", "en"),
