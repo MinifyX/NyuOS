@@ -1084,6 +1084,13 @@ Der Datei-Explorer für ganz NyuOS: aufgeräumt und modern, mit allem, was man i
 **Was „Dateien“ zum Explorer von Windows noch fehlt (Wunsch vom 24.12.2026: auch hier zuerst der volle Umfang, in unserem Design und vorher als Bild; Rechtsklick, Ordnerbaum, Spalten, Gruppieren und Eigenschaften sind freigegeben)**
 
 - **Folder sizes in the list (Mini, 2 January 2027, after "Better file sizes in Explorer details" for Windhawk):** the column "Größe" in "Dateien" also shows the size of folders, counted in the background without slowing the list down, and sorts by it. Units can be read at a glance already; the exact names KiB/MiB/GiB become a choice. Not counted by itself on network drives. Links are not followed, and where a folder may not be read it says "at least". On by itself, can be switched off. Needs nothing else, comes with the extras after the big gaps
+- **Unpack everything common (Mini, 2 January 2027):** ZIP can be packed and unpacked already. To come: 7z, RAR (old and new format, in parts too), TAR, GZ, BZ2, XZ, ZST, CAB and **ISO** (ISO 9660 with Joliet and UDF). "Alle extrahieren" works the same for all, with remaining time and password. Later they open like folders, and an ISO can also be connected as a drive. As with ZIP, a process of its own without rights reads the foreign file, and nothing may be written outside the target folder. RAR is only unpacked, never packed: the licence of the official code forbids that and does not fit ours, so the reader follows free descriptions and the BSD code of libarchive. Steps: **EP-A** TAR, GZ, ISO · **EP-B** 7z, XZ, BZ2, ZST, CAB · **EP-C** RAR · **EP-D** opening like folders, ISO as a drive
+- **Compare files and folders (Mini, 2 January 2027: „Unterschiede in Dateien und Ordnern anzeigen“):** mark two things, right click, "Vergleichen", or drop them into the window. It is for everybody, not only for the pro mode.
+  - **Text:** side by side or one below the other, changed lines and within them the changed words, jump from one difference to the next, ignore spaces and capitals, take a place over to the other side. Also three files with a common origin, later as the tool for Git
+  - **Folders:** what is only left, only right, newer or different, by size and time or by content. Same ones can be hidden. Copying over is always shown first and can be undone
+  - **Pictures** on top of each other with a slider or the differences colored, **other files** byte by byte, Word, Excel and PDF by their text
+  - Color is never the only sign. Large files stay fluent. Foreign files are read by a process without rights
+  - Steps: **CF1** clickable mockup · **CF2** text and folders · **CF3** pictures, bytes, three files · **CF4** documents. `fc` and `comp` in the console use the same core
 - **Eigenschaften** für Datei, Ordner, Laufwerk und mehrere auf einmal: Größe, Zeiten, Attribute, Details, Rechte, „Öffnen mit“ ändern, Verknüpfungen bearbeiten.
 - **Rechtsklick:** „Öffnen mit“, „Verknüpfung erstellen“, „Senden an“, „Als ZIP packen“ und „Alle extrahieren“, an Start oder Leiste anheften, Einträge anderer Programme, „In Konsole öffnen“.
 - **Ansicht:** Spalten wählen und umordnen, Gruppieren, Detailbereich, Inhaltsansicht, Dateiendungen und geschützte Dateien ein- und ausblenden, Kontrollkästchen, Ansicht für alle Ordner übernehmen.
@@ -3082,6 +3089,26 @@ Mini wants the picture frame as a real screensaver. Nothing is built. **Off at f
 | SV3 | Photos | PW2 |
 | SV4 | `.scr` files, visualizer | SV2 |
 
+### What the icons in the taskbar can do (Mini, 2 January 2027)
+
+None of it is built yet. Everything works for Windows programs through the interfaces they already use, and for our own ones the same way.
+
+- **Jump lists:** a right click on an icon shows recently opened and pinned files and the tasks of the program, for example "New window" or "New private window" in a browser. Pinning and removing single entries. Nothing is shown that the history was told to forget, and the list can be switched off. `ICustomDestinationList`, `IApplicationDestinations`, `IApplicationDocumentLists`, `SHAddToRecentDocs`
+- **Progress at the icon:** copying, unpacking, downloading. Running, paused, failed and "no idea how long" look different, not only by color. `ITaskbarList3::SetProgressValue` and `SetProgressState`, and "Dateien" reports its own jobs
+- **Window previews:** hovering shows the live picture of every window of the program, a click opens it, a cross closes it, hovering over a picture shows the window in its place. Windows that forbid pictures of themselves stay empty. With the keyboard too. `DwmRegisterThumbnail`, `DwmSetIconicThumbnail`, tabs of a program through `RegisterTab`
+- **Media control in the preview:** cover, title, back, play, forward under the picture of the player. Buttons of a program through `ThumbBarAddButtons`, otherwise from `SystemMediaTransportControls`, the same source as the pill and the media keys
+- **Counters at the icon:** unread messages as a number, more than 99 as "99+". From `SetOverlayIcon`, the badges of `BadgeUpdateManager` and our own programs. Can be switched off for each program, and "Nicht stören" keeps them still. NyuOS never guesses a number
+
+| Step | What | Needs |
+|---|---|---|
+| TL1 | Clickable mockup of all five | nothing |
+| TL2 | Progress and counters: `ITaskbarList3` and the kernel side at the icon | Git Bash merged |
+| TL3 | Jump lists | TL2 |
+| TL4 | Window previews with closing and keyboard | nothing else |
+| TL5 | Media control, with the media keys | `SystemMediaTransportControls` (U7) |
+
+TL2 and TL3 belong to the big gaps for Windows programs (Spotify, Discord, browsers and Office use them) and come before the extras.
+
 ### Wallpaper that follows the weather (Mini, 2 January 2027)
 
 Mini: „ich hätte gerne auch diesen Hintergrund, der sich mit Tageszeit und Wetter ändert“, for everybody with the effects that exist, and also for our own dynamic pictures, „dass nicht jedes Mal bei Regen das gleich aussieht [...] sondern 'n bisschen natürlicher“. The time of day is built, the weather is not. Off at first.
@@ -3092,7 +3119,7 @@ Mini: „ich hätte gerne auch diesen Hintergrund, der sich mit Tageszeit und We
 - **Lightning stays gentle:** only a glow far away, never flashing, and none with "Weniger Bewegung"
 - **Cheap:** still in games, full screen, on battery and while a window covers it. Without motion the picture alone changes
 - **Where the weather comes from:** only when this or a weather widget is on. NyuOS asks a weather service about a rough place, without account or identifier, at most every half hour, and the page says which service and what it gets to know. The place is the one set for the sunrise, typed in by hand if you like. One source for wallpaper, widget and Home Assistant, whose own weather can be used instead. Which service, is decided by licence and privacy, for example the open data of the German weather service. Without internet the time of day goes on alone, NyuOS does not make up weather
-- **Rather too little than too much (Mini, 2 January 2027, after looking at the mockup):** with a clear sky the rays of light were „viel zu übertrieben“, so it is just the picture, at most a soft light. Drops on a pane must not stick: they grow, a few run down, take others along and leave a trail. And everything keeps its size by distance: on the sea far away no single drops are visible, the water only gets dull and rough under veils of rain
+- **Rather too little than too much (Mini, 2 January 2027, after looking at the mockup):** with a clear sky the rays of light were „viel zu übertrieben“, so it is just the picture, at most a soft light. Drops on a pane must not stick: they grow, a few run down, take others along and leave a trail. And everything keeps its size by distance: on the sea far away no single drops are visible, the water only gets dull and rough under veils of rain. Rain and thunderstorms leave **puddles** (wish of Mini): flat ground gets dark and wet, puddles grow in its hollows, mirror the sky and dry slowly afterwards. Snow must look like snow that lies: a closed soft blanket on flat ground, caps on stones and bushes, dark wet edges at the water, nothing splashed about. The mockup looked wrong there, a generated picture of the same place in snow serves as the pattern for it
 - **"Look at it now"** shows every weather at every time of day
 - New pictures are generated from Mini's own photos as before and checked by eye: no people, the main subject whole, no data about the place in the file
 
