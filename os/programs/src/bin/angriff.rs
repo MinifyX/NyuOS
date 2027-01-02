@@ -1257,6 +1257,9 @@ unsafe fn sounds() {
     for (action, value) in [(0, 0), (SOUND_RUN, 2), (SOUND_FORGET, 1), (SOUND_LOUD, 0), (SOUND_MUTE, 1), (u32::MAX, 0)] {
         expect!(NyuControlSound(ear, action, value), INVALID_PARAMETER);
     }
+    // Past the equalizer listen only the settings.
+    expect!(NyuControlSound(ear, SOUND_RAW, 1), ACCESS_DENIED);
+    expect!(NyuControlSound(ear, SOUND_RAW, 2), INVALID_PARAMETER);
     let event = self::event(0, EVENT_ALL);
     expect!(NyuControlSound(ear, SOUND_EVENT, event), SUCCESS);
     expect!(NyuControlSound(ear, SOUND_RUN, 1), SUCCESS);
@@ -1282,7 +1285,7 @@ unsafe fn sounds() {
     let (mut text, mut needed) = ([0u8; 8], 7);
     expect!(NyuMicrophone(0, text.as_mut_ptr(), 8, &mut needed), SUCCESS);
     assert!(needed == 0);
-    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (u32::MAX, 0)] {
+    for (action, length) in [(1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (u32::MAX, 0)] {
         expect!(NyuMicrophone(action, c"C:\\a".as_ptr().cast_mut().cast(), length, null_mut()), ACCESS_DENIED);
     }
     for place in bad {

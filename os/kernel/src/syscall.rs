@@ -11,7 +11,7 @@ use crate::{hearing, registers, accounts, alarm, adapter, agents, atoms, revocat
 use alloc::{string::String, sync::Arc, vec, vec::Vec};
 use grafik::Rect;
 use core::{fmt::Write, sync::atomic::Ordering::Relaxed};
-use nt::{access::*, afd::*, agent::*, hearing::HEAR_LIST, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
+use nt::{access::*, afd::*, agent::*, hearing::{HEAR_LIST, HEAR_SOUND}, job::*, net::*, notify::*, number::*, pipe::*, shield::*, sound::*, system::*, *};
 
 mod share;
 
@@ -1166,6 +1166,8 @@ impl Call<'_> {
                     match (action as u32, value) {
                         (SOUND_RUN, 0 | 1) => ear.run(value != 0, self.process()),
                         (SOUND_FORGET, 0) => ear.forget()?,
+                        (SOUND_RAW, 0 | 1) if firewall::is_settings(self.process()) => ear.set_raw(value != 0),
+                        (SOUND_RAW, 0 | 1) => return Err(Status::ACCESS_DENIED),
                         (SOUND_EVENT, 0) => ear.set_event(None),
                         (SOUND_EVENT, _) => ear.set_event(Some(self.get_event(value, EVENT_MODIFY_STATE)?)),
                         _ => return Err(Status::INVALID_PARAMETER),
@@ -1206,8 +1208,11 @@ impl Call<'_> {
                 if self.who()?.is_confined() {
                     return Err(Status::ACCESS_DENIED);
                 }
-                if action == HEAR_LIST {
-                    let text = user.map(hearing::list).unwrap_or_default();
+                if matches!(action, HEAR_LIST | HEAR_SOUND) {
+                    let text = match action {
+                        HEAR_LIST => user.map(hearing::list).unwrap_or_default(),
+                        _ => hearing::sound(self.process())?,
+                    };
                     write(needed, text.len() as u32)?;
                     if text.len() > length {
                         return Err(Status::BUFFER_TOO_SMALL);

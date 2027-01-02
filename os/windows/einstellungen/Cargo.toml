@@ -17,6 +17,11 @@ assoc = { path = "../assoc" }
 gui = { path = "../gui" }
 papierkorb = { path = "../papierkorb" }
 grafik = { path = "../../grafik" }
+blatt = { path = "../../blatt" }
+klang = { path = "../../klang" }
+klangwerk = { path = "../../klangwerk" }
+mikroblatt = { path = "../../mikroblatt" }
+rahmen = { path = "../rahmen" }
 netz = { path = "../../netz" }
 ordner = { path = "../../ordner" }
 secure = { path = "../secure" }

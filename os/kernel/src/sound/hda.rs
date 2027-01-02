@@ -61,6 +61,7 @@ const AMPLIFIER: u32 = 0x70c;
 const SET_FORMAT: u32 = 0x200;
 const LEVEL: u32 = 0x300;
 /// Was man mit `ASK` fragt
+const CHIP: u32 = 0x00;
 const CHILDREN: u32 = 0x04;
 const GROUP: u32 = 0x05;
 const KIND: u32 = 0x09;
@@ -104,6 +105,17 @@ pub struct Card {
     play: Flow,
     /// Das Mikrofon, wenn es eines gibt
     record: Option<Flow>,
+    microphone: Microphone,
+}
+/// Which microphone is connected. Chip and socket tell it apart from others, the same one is found again after a restart.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Microphone {
+    pub chip: u32,
+    pub socket: u32,
+    pub built_in: bool,
+}
+impl Microphone {
+    const NONE: Microphone = Microphone { chip: 0, socket: 0, built_in: false };
 }
 /// Ein Ring aus Stücken und der Block von Registern dazu
 #[derive(Clone, Copy)]
@@ -137,7 +149,7 @@ impl Card {
         if inputs == 0 {
             return None;
         }
-        let mut card = Card { registers, lists: frames::allocate(0)?, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring: 0, running: false }, record: None };
+        let mut card = Card { registers, lists: frames::allocate(0)?, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring: 0, running: false }, record: None, microphone: Microphone::NONE };
         device.wake();
         card.open_lists()?;
         let present: u16 = registers.read(PRESENT);
@@ -169,7 +181,7 @@ impl Card {
             return None;
         }
         let (lists, ring) = (frames::allocate(0)?, frames::allocate(RING_ORDER)?);
-        let mut card = Card { registers, lists, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring, running: false }, record: None };
+        let mut card = Card { registers, lists, seen: 0, play: Flow { block: 0x80 + 0x20 * inputs, ring, running: false }, record: None, microphone: Microphone::NONE };
         // Ohne eigene Meldung sieht der Mischer regelmäßig nach.
         if device.enable_single(SOUND).is_none() {
             device.wake();
@@ -374,6 +386,10 @@ impl Card {
             }
         }
         let Some((_, way)) = best else { return Some(false) };
+        if let Some(&(socket, _)) = way.last() {
+            let (chip, usage) = (self.ask(Part(codec, 0), CHIP)?, self.tell(Part(codec, socket), ASK_USE, 0)?);
+            self.microphone = Microphone { chip, socket, built_in: usage >> 30 == 2 };
+        }
         for &(node, link) in &way {
             let part = Part(codec, node);
             let kind = self.ask(part, KIND)?;
@@ -476,6 +492,9 @@ impl Card {
     }
     pub fn has_microphone(&self) -> bool {
         self.record.is_some()
+    }
+    pub fn microphone(&self) -> Option<Microphone> {
+        self.record.map(|_| self.microphone)
     }
     /// Startet oder beendet die Aufnahme. Danach steht nichts Altes mehr im Ring.
     pub fn record(&mut self, on: bool) {

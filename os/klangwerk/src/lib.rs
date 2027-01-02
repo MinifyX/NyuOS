@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod clean;
 pub mod flac;
+pub mod voice;
 mod wave;
 #[cfg(test)]
 mod tests;
