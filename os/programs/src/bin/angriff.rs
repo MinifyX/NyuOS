@@ -2224,7 +2224,7 @@ unsafe fn clipboard() {
         expect!(NyuTray(TRAY_PLACE, window, 1, 0, 0, null(), null(), place.as_mut_ptr()), NOT_FOUND);
     }
     expect!(NyuTray(TRAY_FOCUS, 0, 0, 0, 0, null(), null(), null_mut()), NOT_FOUND);
-    for action in [0, 5, 0xff, u32::MAX] {
+    for action in [0, 8, 0xff, u32::MAX] {
         expect!(NyuTray(action, 1, 1, 0, 0, null(), null(), place.as_mut_ptr()), INVALID_PARAMETER);
     }
     for flags in [0x20, 1 << TRAY_VERSION, 2 << TRAY_VERSION, 5 << TRAY_VERSION, 8 << TRAY_VERSION, 1 << 31, u32::MAX] {
@@ -2233,6 +2233,11 @@ unsafe fn clipboard() {
     for bad in [2u64, 0xffff_8000_0000_0000, u64::MAX - 1] {
         expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_ICON, bad as *const u32, null(), null_mut()), ACCESS_VIOLATION);
         expect!(NyuTray(TRAY_SET, 1, 1, 0, TRAY_TIP, null(), bad as *const Text, null_mut()), ACCESS_VIOLATION);
+        // Nobody is asked about the taskbar if the answer has nowhere to go.
+        for action in [TRAY_PINNED, TRAY_PIN] {
+            expect!(NyuTray(action, 0, 0, 0, 0, null(), null(), bad as *mut i32), ACCESS_VIOLATION);
+        }
+        expect!(NyuTray(TRAY_NAME, 0, 0, 0, 0, null(), bad as *const Text, null_mut()), ACCESS_VIOLATION);
     }
     assert!(place == [7; 4]);
     // Einfärben: aus oder eine Farbe, sonst nichts

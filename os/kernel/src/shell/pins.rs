@@ -99,6 +99,9 @@ pub fn test_disk() {
     let user = crate::accounts::current();
     let who = Arc::new(user.token());
     let folder = format!(r"{}\{FOLDER}", user.home());
+    // Nobody has opened anything here yet, so what the Start menu remembers may not be loaded.
+    memory::keep(&user, &who);
+    assert!(pins::state(user.id).is_some());
     keep(&user, &who);
     let program = crate::desktop::pins::prepare(&[SETTINGS, r"C:\Programme\gibt es nicht.exe"]);
     keep(&user, &who);
