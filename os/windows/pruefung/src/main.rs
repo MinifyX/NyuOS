@@ -490,6 +490,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&lent::run(), include_str!("lent.txt"));
             same(&typing::run(), include_str!("typing.txt"));
             same(&borrowed::run(), include_str!("borrowed.txt"));
+            say!("Kleinigkeiten 1: OK");
+        }
+        "kleinigkeiten-2" => {
             same(&embedded::run(), include_str!("embedded.txt"));
             same(&panes::run(), include_str!("panes.txt"));
             same(&music::run(), include_str!("music.txt"));
@@ -517,7 +520,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
             same(&dotnet::run(), include_str!("dotnet.txt"));
             #[cfg(target_pointer_width = "64")]
             dotnet::without_runtime();
-            say!("Kleinigkeiten: OK");
+            say!("Kleinigkeiten 2: OK");
         }
         mode if mode.starts_with("hintergrund ") => hints::stay(&mode[12..]),
         "nachbarn" => {
@@ -697,6 +700,7 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "einrichten-helfer" => setup::helper(),
         "einrichten-betrieb" => setup::operate(),
         "dateimanager" => manager::run(),
+        "dateivorschau" => manager::previews(),
         "freigaben" => shares::run(),
         "freigaben-still" => shares::silent(),
         "firmware" => {

@@ -348,6 +348,7 @@ pub fn with_threads(timer_port: u16) {
         b"schutz" => return crate::shield::test::run_all(),
         b"schutz-ausfall" => return crate::shield::test::run_trouble(),
         b"fremde" => return windows::foreign(),
+        b"fremde-2" => return windows::foreign_more(),
         b"miteinander" => return windows::together(),
         b"hintergrund" => return windows::wallpaper(),
         b"ton" => return windows::sound(),

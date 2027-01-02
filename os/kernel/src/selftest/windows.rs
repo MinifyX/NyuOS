@@ -191,6 +191,11 @@ pub fn foreign() {
     run("pruefung", "altes", 0);
     run("pruefung", "zertifikate", 0);
     run("pruefung", "kleinigkeiten", 0);
+    println!("Test Fremde Programme: OK");
+}
+/// The second half in a VM of its own, so that both stay well below the time limit
+pub fn foreign_more() {
+    run("pruefung", "kleinigkeiten-2", 0);
     run("pruefung", "nachbarn", 0);
     run("pruefung", "zeichnen", 0);
     run("pruefung", "direct2d", 0);
@@ -215,7 +220,7 @@ pub fn foreign() {
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }
-    println!("Test Fremde Programme: OK");
+    println!("Test Fremde Programme 2: OK");
 }
 
 /// Der zweite Teil davon: Programme untereinander, Administratorrechte und die Einstellungen. Ein eigener Lauf, damit beide Luft zur
@@ -1083,6 +1088,7 @@ pub fn connecting() {
 /// Dateimanager und Speicherplatz
 pub fn files() {
     run("pruefung", "dateimanager", 0);
+    run("pruefung", "dateivorschau", 0);
     manager();
     let space = open(r"C:\Programme\Speicherplatz.exe").unwrap();
     open_and_close("Speicherplatz", &space, &["", "\"C:\\Benutzer\"", "/Dateiarten", "/Größte Dateien", "/Ordner", "\"C:\\gibt es nicht\""]);
