@@ -3251,6 +3251,7 @@ None of it is built yet. Everything works for Windows programs through the inter
 | TL4 | Window previews with closing and keyboard | nothing else |
 | TL5 | Media control, with the media keys | `SystemMediaTransportControls` (U7) |
 | TL6 | Bars for several screens | several screens at all (NV4, or the virtual card in the VM) |
+| TL7 | Pin programs to the taskbar and tell programs about it (Mini, 2 January 2027: browsers keep asking whether they may be pinned). Until now only the start menu can pin. Pinned ones stay in the bar when closed, right click and dragging, order is kept per account. Programs learn it through `Windows.UI.Shell.TaskbarManager` and the folder `User Pinned\TaskBar`. If a program wants to pin itself, NyuOS asks once and remembers a no | nothing, in work, goes before the extras |
 
 TL2 and TL3 belong to the big gaps for Windows programs (Spotify, Discord, browsers and Office use them) and come before the extras.
 
