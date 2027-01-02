@@ -1728,6 +1728,7 @@ Vorbild sind die [PowerToys](https://learn.microsoft.com/windows/powertoys/) von
   - **Fadenkreuz** durch den Zeiger, **Sprung** über eine kleine Karte aller Bildschirme, **Rand zu Rand,** **Taste einrasten** zum Ziehen ohne Halten, **Beim Tippen ausblenden**
   - In Spielen wirkt keiner davon
 - **Maus ohne Grenzen (Mini, 30.12.2026):** eine Maus und Tastatur für bis zu vier PCs, in den Einstellungen, ab Werk aus. Der Zeiger läuft über den Bildschirmrand auf den nächsten PC, Zwischenablage und Dateien gehen mit. Die PCs ordnet man wie Bildschirme an. Zu einem anderen NyuOS-PC koppelt man mit einem Code
+  - **Confirmed by Mini on 2 January 2027** as „Mouse Without Borders quasi nur advanced“. Between two NyuOS PCs also: drag a file across the edge, lock and unlock together if wanted, screens of different size meet where they really stand, and nothing of it goes through a server
   - **Mit Windows:** Es soll mit dem echten Mouse Without Borders aus den PowerToys zusammenarbeiten, mit dessen Schlüssel und dem Namen des PCs. Das Protokoll steht offen im [Quelltext](https://github.com/microsoft/PowerToys/tree/main/src/modules/MouseWithoutBorders), Lizenz MIT. Wir schreiben es in Rust selbst. Microsoft kann es ändern, darum steht dabei, mit welcher Fassung es geprüft ist
   - **Sicher:** nur im eigenen Netz, das als „Privat“ gilt, die Firewall öffnet dafür nur, solange es an ist. Man sieht immer, wenn ein anderer PC steuert. Sperrbildschirm, Anmelden und Fragen nach Administratorrechten nimmt NyuOS von dort nicht an
 - **Eigene Vorlagen unter „Neu“ (Vorbild New+, Mini, 30.12.2026):** Rechtsklick, Neu zeigt neben den üblichen Dateiarten die eigenen Vorlagen: Dateien, ganze Ordner und Verknüpfungen. In den Einstellungen stellt man sie ein: hinzufügen, ordnen, umbenennen, eigener Ordner dafür (auch einer, der abgeglichen wird), Dateiendung zeigen oder nicht, übliche Einträge ausblenden. Im Namen gehen Datum, Uhrzeit, Name des Ordners und Umgebungsvariablen als anklickbare Bausteine, dieselben wie beim Umbenennen. Danach steht der Name gleich zum Ändern bereit
@@ -3062,6 +3063,44 @@ Mini wants all of them built in. Nothing is built yet, apart from exporting wall
 | TV2 | Surface for the TV: tiles, search, media, settings | TV1 |
 | TV3 | Games of all launchers in one list, start screen on handhelds | launchers that run (10.2), G1 |
 
+### Screensaver (Mini, 2 January 2027)
+
+Mini wants the picture frame as a real screensaver. Nothing is built. **Off at first,** under "Sperrbildschirm".
+
+- **What it shows:** your photos over the whole screen with the same choice and the same filter as the photo widgets (only real photos, no screenshots), your wallpaper with its effects, a large clock that wanders slowly, the visualizer while music plays. With several screens each shows something else, or one wide picture
+- **Photos in motion:** soft transitions, portrait pictures in pairs, if wanted with place, date and clock. The main subject is never cut off. Zooming is slow, and not at all with "Weniger Bewegung"
+- **When:** after a time of your choice, by moving the pointer into a corner you picked, or at once by search or shortcut. Never during films, presentations, games or while "Wach halten" is on
+- **Ending it:** any key or the mouse. Whether you have to sign in afterwards is a setting, on from the start. Photos can be seen by everybody who walks by, so the same warning as for the lock screen appears
+- **Saving power comes first:** after a while the screen really switches off, on battery straight away. The setting shows both times together, so that the screensaver does not keep a PC awake without need. On OLED screens nothing stays in the same place
+- **Screensavers made for Windows (`.scr`)** are ordinary programs. NyuOS starts them with the known switches (`/s`, `/p`, `/c`), without administrator rights, and treats them like any other program from outside
+
+| No. | Step | Depends on |
+|---|---|---|
+| SV1 | Clickable mockup | nothing |
+| SV2 | Clock, wallpaper with effects, times, corner, signing in afterwards | nothing |
+| SV3 | Photos | PW2 |
+| SV4 | `.scr` files, visualizer | SV2 |
+
+### Wallpaper that follows the weather (Mini, 2 January 2027)
+
+Mini: „ich hätte gerne auch diesen Hintergrund, der sich mit Tageszeit und Wetter ändert“, for everybody with the effects that exist, and also for our own dynamic pictures, „dass nicht jedes Mal bei Regen das gleich aussieht [...] sondern 'n bisschen natürlicher“. The time of day is built, the weather is not. Off at first.
+
+- **With any wallpaper:** the effects that can already be laid on a picture (snow, rain, fog, leaves, wind, lightning, stars) come and go with the weather outside. In the editor you choose which weather brings which effect, and paint where it lies. So rain can run only behind the window in your picture
+- **Our own pictures get more:** for Brouwersdam and L'Escala a cloudy, a rainy, a foggy and a snowy version, each through the times of day, blended softly as now. Overcast light is flat and grey, so an effect on top of a sunny picture is not enough
+- **Never twice the same:** several pictures for each kind of weather, and the effect itself is put together anew: strength, size of the drops, direction from the real wind, density of the clouds, how long a shower lasts. Drizzle, steady rain and a thunderstorm look different. Changes take minutes, as outside. The same picture does not come on two days in a row
+- **Lightning stays gentle:** only a glow far away, never flashing, and none with "Weniger Bewegung"
+- **Cheap:** still in games, full screen, on battery and while a window covers it. Without motion the picture alone changes
+- **Where the weather comes from:** only when this or a weather widget is on. NyuOS asks a weather service about a rough place, without account or identifier, at most every half hour, and the page says which service and what it gets to know. The place is the one set for the sunrise, typed in by hand if you like. One source for wallpaper, widget and Home Assistant, whose own weather can be used instead. Which service, is decided by licence and privacy, for example the open data of the German weather service. Without internet the time of day goes on alone, NyuOS does not make up weather
+- **"Look at it now"** shows every weather at every time of day
+- New pictures are generated from Mini's own photos as before and checked by eye: no people, the main subject whole, no data about the place in the file
+
+| No. | Step | Depends on |
+|---|---|---|
+| WW1 | Clickable mockup: effect per weather, strength, preview | nothing |
+| WW2 | Effects by weather on any wallpaper, chosen by hand at first | the effects on wallpapers (built) |
+| WW3 | The real weather, rough place, source | WW2, choice of the service |
+| WW4 | Cloudy, rainy, foggy and snowy pictures for our own places, several of each | WW3, Mini looks at the pictures |
+
 ### Holiday mode (Mini, 2 January 2027)
 
 Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, nicht Easter Egg-mäßig, aber so quasi das Design irgendwie [...] überall so 'n bisschen angepasst ist“. One switch under "Aussehen", **off at first**. When it is on, NyuOS dresses up a little on its own around these days and goes back to normal afterwards. Nothing is built, apart from the falling snow on the lock screen, which can be used again.
@@ -3113,7 +3152,8 @@ Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswähl
 Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein Widget haben oder mehrere vielleicht auch, mehrere unterschiedliche, die man vielleicht irgendwie anders designen kann“. They belong to "Fotos" and come and go with it. Nothing is built.
 
 - **Where:** on the desktop, on the lock screen and on the sign-in screen. As many as you like, each with its own pictures and its own look
-- **What they show:** one fixed picture, a picture out of an album, or a random one out of the whole library. Later also favourites, chosen people, and "on this day". Everything "Fotos" is connected to counts, so also a NAS, Immich and iCloud, as soon as those exist (P2, P4, P6)
+- **What they show:** one fixed picture, a picture out of an album, or a random one out of the whole library. Later also favourites and chosen people. Everything "Fotos" is connected to counts, so also a NAS, Immich and iCloud, as soon as those exist (P2, P4, P6)
+- **"A year ago today" (Mini, 2 January 2027):** a widget of its own with pictures from this day in earlier years, with the year and the place on it. Several years can be leafed through. If there is nothing from this very day it takes the days around it and says so, and without any it shows a usual picture instead of an empty card. One click hides a picture, a person or a period for good, because not every memory is a nice one
 - **Only real photos (Mini, 2 January 2027), on from the start:** screenshots, documents, receipts and pictures that are mostly text are left out when a widget picks by itself. So holiday pictures come up and not a photographed letter
   - **How it decides, all on this PC:** screenshots by where they lie, their name, their size and missing camera data. Documents by the share of text, found with the text recognition NyuOS gets anyway, and by even paper-like areas. It is worked out once per picture when the library is read, not when the picture is shown. What an own server like Immich already knows is used too. A small model only if that turns out too weak in the test
   - **When in doubt it is left out,** and a picture that has not been checked yet does not come up
@@ -3133,7 +3173,8 @@ Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein W
 | PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning | nothing |
 | PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1). Screenshots are left out from the start, documents once text recognition exists, until then the note says that they are not recognized yet |
 | PW3 | Lock screen and sign-in, in their editor | PW2 |
-| PW4 | Pictures from NAS, Immich and iCloud, people, "on this day" | P2, then P4 or P6 |
+| PW4 | Pictures from NAS, Immich and iCloud, people | P2, then P4 or P6 |
+| PW5 | "A year ago today", with the pictures on this PC first | PW2, the date the picture was taken |
 
 PW2 is done when none of a set of screenshots and letters comes up and hardly any holiday picture is missing. The numbers are published. PW3 is done when a test finds only pictures of the choice before the sign-in, none that are hidden, and no copy any more after taking it back.
 
