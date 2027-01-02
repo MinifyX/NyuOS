@@ -228,14 +228,14 @@ Programas
 Works now
 Já funciona
 
-Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
-Notepad++, 7-Zip, PuTTY, Git e Node.js, sem modificações, em 64 e 32 bits
+Notepad++, 7-Zip, PuTTY, Git, VS Code and VLC, unmodified, 64-bit and 32-bit
+Notepad++, 7-Zip, PuTTY, Git, VS Code e VLC, sem modificações, em 64 e 32 bits
 
 Still to come
 Ainda vem
 
-VLC, VS Code and Discord, then Office. Linux programs later
-VLC, VS Code e Discord, depois o Office. Programas do Linux mais tarde
+Discord, then Office. Linux programs later
+Discord, depois o Office. Programas do Linux mais tarde
 
 Internet
 Internet
@@ -396,14 +396,14 @@ O que funciona no NyuOS e o que ainda falta
 What works and what doesn't
 O que funciona e o que não funciona
 
-As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
-Situação em 1º de janeiro de 2027. O NyuOS é desenvolvido e testado em uma máquina virtual. Um programa só entra aqui quando roda de verdade.
+As of January 2, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+Situação em 2 de janeiro de 2027. O NyuOS é desenvolvido e testado em uma máquina virtual. Um programa só entra aqui quando roda de verdade.
 
 Windows programs
 Programas do Windows
 
-Notepad++, 7-Zip and PuTTY, unmodified
-Notepad++, 7-Zip e PuTTY, sem modificações
+VS Code, VLC, Git, Notepad++, 7-Zip and PuTTY, unmodified
+VS Code, VLC, Git, Notepad++, 7-Zip e PuTTY, sem modificações
 
 Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
 Firefox, Zen, Chrome, Brave, Opera e Vivaldi mostram páginas e reproduzem vídeos com som
@@ -1128,8 +1128,8 @@ NyuOS, voltar ao topo
 Menu
 Menu
 
-NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
-O NyuOS é um projeto de <1>MinifyX</1> e não tem ligação com a Microsoft, a Apple ou a Linux Foundation. Notepad++, 7-Zip e PuTTY são programas de outros desenvolvedores que não têm nada a ver conosco.
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git and Visual Studio Code are programs by other developers who have nothing to do with us.
+O NyuOS é um projeto de <1>MinifyX</1> e não tem ligação com a Microsoft, a Apple ou a Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git e Visual Studio Code são programas de outros desenvolvedores que não têm nada a ver conosco.
 
 This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
 Esta página foi traduzida por uma IA. Algo soa errado? Escreva para <1>nyuos@nyuos.de</1>.
@@ -1145,3 +1145,27 @@ O logo do NyuOS, um anel aberto com um pedaço colorido, ao lado do Notepad++ em
 
 NyuOS, home page
 NyuOS, página inicial
+
+Visual Studio Code in a window on NyuOS, with a program running in its terminal
+Visual Studio Code em uma janela do NyuOS, com um programa rodando no terminal
+
+VLC playing a film of the Brouwersdam on NyuOS
+VLC tocando um filme do Brouwersdam no NyuOS
+
+Git Bash in its own window showing the history of a project
+Git Bash em sua própria janela mostrando o histórico de um projeto
+
+VS Code with its own terminal
+VS Code com seu próprio terminal
+
+VLC plays films with sound
+O VLC toca filmes com som
+
+Git with Git Bash in its own window
+Git com o Git Bash em sua própria janela
+
+Opens archives without an extra program: ZIP, 7z, RAR, ISO and more, also with a password
+Abre arquivos compactados sem outro programa: ZIP, 7z, RAR, ISO e mais, também com senha
+
+Pin programs to the taskbar or the dock
+Fixar programas na barra de tarefas ou no dock

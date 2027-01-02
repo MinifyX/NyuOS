@@ -228,14 +228,14 @@ Programs
 Works now
 已经能用
 
-Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
-Notepad++、7-Zip、PuTTY、Git 和 Node.js，未经修改，64 位和 32 位
+Notepad++, 7-Zip, PuTTY, Git, VS Code and VLC, unmodified, 64-bit and 32-bit
+Notepad++、7-Zip、PuTTY、Git、VS Code 和 VLC，未经修改，64 位和 32 位
 
 Still to come
 即将到来
 
-VLC, VS Code and Discord, then Office. Linux programs later
-VLC、VS Code 和 Discord，然后是 Office。以后还有 Linux 程序
+Discord, then Office. Linux programs later
+Discord，然后是 Office。以后还有 Linux 程序
 
 Internet
 互联网
@@ -396,14 +396,14 @@ NyuOS 里能用的和还缺的
 What works and what doesn't
 能用的和不能用的
 
-As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
-截至 2027 年 1 月 1 日。NyuOS 在虚拟机中开发和测试。只有真正能运行的程序才会列在这里。
+As of January 2, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+截至 2027 年 1 月 2 日。NyuOS 在虚拟机中开发和测试。只有真正能运行的程序才会列在这里。
 
 Windows programs
 Windows 程序
 
-Notepad++, 7-Zip and PuTTY, unmodified
-Notepad++、7-Zip 和 PuTTY，未经修改
+VS Code, VLC, Git, Notepad++, 7-Zip and PuTTY, unmodified
+VS Code、VLC、Git、Notepad++、7-Zip 和 PuTTY，未经修改
 
 Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
 Firefox、Zen、Chrome、Brave、Opera 和 Vivaldi 能显示网页，并播放有声视频
@@ -1128,8 +1128,8 @@ NyuOS，返回顶部
 Menu
 菜单
 
-NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
-NyuOS 是 <1>MinifyX</1> 的项目，与 Microsoft、Apple 或 Linux Foundation 没有关联。Notepad++、7-Zip 和 PuTTY 是其他开发者的程序，他们与我们没有关系。
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git and Visual Studio Code are programs by other developers who have nothing to do with us.
+NyuOS 是 <1>MinifyX</1> 的项目，与 Microsoft、Apple 或 Linux Foundation 没有关联。Notepad++、7-Zip、PuTTY、VLC、Git 和 Visual Studio Code 是其他开发者的程序，他们与我们没有关系。
 
 This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
 本页由 AI 翻译。有哪里读起来不对吗？请写信到 <1>nyuos@nyuos.de</1>。
@@ -1145,3 +1145,27 @@ NyuOS 标志，一个带彩色部分的开口圆环，旁边是 NyuOS 窗口中�
 
 NyuOS, home page
 NyuOS，主页
+
+Visual Studio Code in a window on NyuOS, with a program running in its terminal
+NyuOS 窗口中的 Visual Studio Code，终端里正在运行一个程序
+
+VLC playing a film of the Brouwersdam on NyuOS
+VLC 在 NyuOS 上播放布劳沃斯大坝的影片
+
+Git Bash in its own window showing the history of a project
+Git Bash 在自己的窗口中显示项目历史
+
+VS Code with its own terminal
+VS Code，自带终端也能用
+
+VLC plays films with sound
+VLC 播放影片，有画面也有声音
+
+Git with Git Bash in its own window
+Git，以及在自己窗口中运行的 Git Bash
+
+Opens archives without an extra program: ZIP, 7z, RAR, ISO and more, also with a password
+无需其他软件即可打开压缩包：ZIP、7z、RAR、ISO 等，有密码的也行
+
+Pin programs to the taskbar or the dock
+把程序固定到任务栏或程序坞

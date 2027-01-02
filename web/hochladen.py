@@ -37,7 +37,7 @@ SCENES = {f"laden/nyuos-{key}-{time}.jpg": WEB.parent / f"os/disk/Windows/Bilder
 FILES = [*(f"{part}index.html" for part in (*PAGES, *ENGLISH)), "404.html", "impressum/index.html", "datenschutz/index.html", "robots.txt", "llms.txt", "text.css", "seite.css", "seite.js", "ring.js", "hallo.js", "sprache.js",
          "logo.svg", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "vorschau.png", "firefox.webp", "notepad.webp", "player.webp", "spark.webp", "automationen.webp", "nyu.webp", "uwu-sans.woff2", "OFL.txt",
          "design.css", "design.js", "regler.js", "uwu-console.woff2", "design-firefox.webp",
-         "7zip.webp", "putty.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
+         "7zip.webp", "putty.webp", "vscode.webp", "vlc.webp", "startmenue.webp", "suche.webp", "sperrbild.webp", "uhr.webp", "klaenge.webp", "dunkel.webp", "speicherplatz.webp", "dateien.webp", "karte-netz.webp", "karte-virus.webp",
          "agent-einstellungen.webp", "agent-ziel.webp", "agent-stoppen.webp", "zeiger.webp", *(f"ring-{look}.webp" for look in LOOKS), "mondnacht.webp",
          *(f"laden/nyuos-ring-{look}{size}.png" for look in LOOKS for size in ("", "-ultrawide", "-superwide", "-macbook")),
          *(f"laden/nyuos-mondnacht{size}.png" for size in ("", "-ultrawide", "-macbook")),
@@ -152,12 +152,12 @@ def frame(part, page):
 </nav>"""
     choice = "" if part else '<button class="wahl" type="button">Speicher-Einstellung</button>'
     foot = f"""<footer class="wide">
-    <span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a> und gehört nicht zu Microsoft, Apple oder der Linux Foundation. Notepad++, 7-Zip, PuTTY, Claude Code und Codex sind Programme anderer Entwickler, die mit uns nichts zu tun haben.</span>
+    <span>NyuOS ist ein Projekt von <a href="https://minifyx.de/">MinifyX</a> und gehört nicht zu Microsoft, Apple oder der Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git, Visual Studio Code, Claude Code und Codex sind Programme anderer Entwickler, die mit uns nichts zu tun haben.</span>
     <a href="https://github.com/MinifyX/NyuOS">Quellcode</a><a href="https://wiki.nyuos.de/">Wiki</a><a href="https://instagram.com/nyuos.de/">Instagram</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a>{choice}
   </footer>"""
     if english:
         foot = """<footer class="wide">
-    <span>NyuOS is a project by <a href="https://minifyx.de/">MinifyX</a> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.</span>
+    <span>NyuOS is a project by <a href="https://minifyx.de/">MinifyX</a> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git and Visual Studio Code are programs by other developers who have nothing to do with us.</span>
     <a href="https://github.com/MinifyX/NyuOS">Source code</a><a href="https://wiki.nyuos.de/en/">Wiki</a><a href="https://instagram.com/nyuos.de/">Instagram</a><a href="/impressum/">Legal notice (German)</a><a href="/datenschutz/">Privacy (German)</a>
   </footer>"""
         bar = bar.replace('aria-label="Seite"', 'aria-label="Page"').replace("NyuOS, zur Startseite", "NyuOS, home page").replace("NyuOS, nach oben", "NyuOS, back to top").replace('class="home" href="/"', 'class="home" href="/en/"').replace("Menü", "Menu")

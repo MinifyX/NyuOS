@@ -228,14 +228,14 @@ Programs
 Works now
 もう動くもの
 
-Notepad++, 7-Zip, PuTTY, Git and Node.js, unmodified, 64-bit and 32-bit
-Notepad++、7-Zip、PuTTY、Git、Node.jsが無改造で動作。64ビットと32ビット
+Notepad++, 7-Zip, PuTTY, Git, VS Code and VLC, unmodified, 64-bit and 32-bit
+Notepad++、7-Zip、PuTTY、Git、VS Code、VLCが無改造で動作。64ビットと32ビット
 
 Still to come
 これから
 
-VLC, VS Code and Discord, then Office. Linux programs later
-VLC、VS Code、Discord、その次にOffice。Linuxのプログラムはそのあと
+Discord, then Office. Linux programs later
+次はDiscord、その次にOffice。Linuxのプログラムはそのあと
 
 Internet
 インターネット
@@ -396,14 +396,14 @@ NyuOSでできることと、まだないもの
 What works and what doesn't
 できること、できないこと
 
-As of January 1, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
-2027年1月1日現在。NyuOSは仮想マシンで開発とテストをしています。プログラムは、本当に動くようになってからここに載せます。
+As of January 2, 2027. NyuOS is developed and tested in a virtual machine. A program is only listed here once it really runs.
+2027年1月2日現在。NyuOSは仮想マシンで開発とテストをしています。プログラムは、本当に動くようになってからここに載せます。
 
 Windows programs
 Windowsのプログラム
 
-Notepad++, 7-Zip and PuTTY, unmodified
-Notepad++、7-Zip、PuTTYが無改造で動作
+VS Code, VLC, Git, Notepad++, 7-Zip and PuTTY, unmodified
+VS Code、VLC、Git、Notepad++、7-Zip、PuTTYが無改造で動作
 
 Firefox, Zen, Chrome, Brave, Opera and Vivaldi show pages and play videos with sound
 Firefox、Zen、Chrome、Brave、Opera、Vivaldiがページを表示し、動画を音声付きで再生
@@ -1128,8 +1128,8 @@ NyuOS、ページの先頭へ
 Menu
 メニュー
 
-NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip and PuTTY are programs by other developers who have nothing to do with us.
-NyuOSは<1>MinifyX</1>のプロジェクトで、Microsoft、Apple、Linux Foundationとは関係ありません。Notepad++、7-Zip、PuTTYはほかの開発者のプログラムで、私たちとは関係ありません。
+NyuOS is a project by <1>MinifyX</1> and is not affiliated with Microsoft, Apple or the Linux Foundation. Notepad++, 7-Zip, PuTTY, VLC, Git and Visual Studio Code are programs by other developers who have nothing to do with us.
+NyuOSは<1>MinifyX</1>のプロジェクトで、Microsoft、Apple、Linux Foundationとは関係ありません。Notepad++、7-Zip、PuTTY、VLC、Git、Visual Studio Codeはほかの開発者のプログラムで、私たちとは関係ありません。
 
 This page was translated by AI. Does something sound wrong? Write to <1>nyuos@nyuos.de</1>.
 このページはAIが翻訳しました。おかしなところがあれば、<1>nyuos@nyuos.de</1>までお知らせください。
@@ -1145,3 +1145,27 @@ The NyuOS logo, an open ring with a colorful piece, next to Notepad++ in a windo
 
 NyuOS, home page
 NyuOS、ホームページ
+
+Visual Studio Code in a window on NyuOS, with a program running in its terminal
+NyuOSのウィンドウで開いたVisual Studio Code。ターミナルでプログラムが動いている
+
+VLC playing a film of the Brouwersdam on NyuOS
+NyuOS上のVLCがブラウエルスダムの映像を再生している
+
+Git Bash in its own window showing the history of a project
+専用ウィンドウのGit Bashがプロジェクトの履歴を表示している
+
+VS Code with its own terminal
+内蔵ターミナルも使えるVS Code
+
+VLC plays films with sound
+VLCは映像も音も再生
+
+Git with Git Bash in its own window
+Gitと、専用ウィンドウで動くGit Bash
+
+Opens archives without an extra program: ZIP, 7z, RAR, ISO and more, also with a password
+追加のソフトなしで圧縮ファイルを開ける。ZIP、7z、RAR、ISOなど、パスワード付きも対応
+
+Pin programs to the taskbar or the dock
+プログラムをタスクバーやDockにピン留め

@@ -130,7 +130,7 @@ def table(language):
 
 
 # Called the same everywhere
-NAMES = {"Spark", "Firefox", "Notepad++", "7-Zip", "PuTTY", "MacBook", "Ultrawide", "Super-Ultrawide", "Admin Center", "Wiki", "Design", "NyuOS", "Instagram", "GitHub", "ideas@nyuos.de", "security@nyuos.de", "nyuos@nyuos.de"}
+NAMES = {"Spark", "Firefox", "Notepad++", "7-Zip", "PuTTY", "VS Code", "VLC", "Git Bash", "MacBook", "Ultrawide", "Super-Ultrawide", "Admin Center", "Wiki", "Design", "NyuOS", "Instagram", "GitHub", "ideas@nyuos.de", "security@nyuos.de", "nyuos@nyuos.de"}
 
 
 # No words: numbers, names, signs
