@@ -214,12 +214,12 @@ fn check_proxy() {
 
 #[cfg(feature = "selftest")]
 pub fn test() {
-    // Auf dem Datenträger der Prüfungen liegen vier zusätzliche Stammzertifikate, siehe `roots` in run.py.
+    // The disk of the checks carries five more root certificates, see `roots` in run.py.
     assert!(firewall::load(ROOTS).is_ok_and(|file| !file.is_empty()) && authorities::listed().0.iter().count() > 300, "Eine Liste fehlt");
     let found = foreign_roots();
-    assert!(found.len() == 4, "{} fremde Stammzertifikate", found.len());
+    assert!(found.len() == 5, "{} fremde Stammzertifikate", found.len());
     let names: Vec<_> = found.iter().filter_map(|one| zert::Certificate::read(&one.1).ok()?.label()).collect();
-    assert!(names.len() == 4 && names.iter().all(|name| !name.is_empty()), "{names:?}");
+    assert!(names.len() == 5 && names.iter().all(|name| !name.is_empty()), "{names:?}");
     // Noch hat niemand einen Vermittler eingetragen. Einer auf dem PC selbst zählt nicht.
     let key = format!(r"{}\Registry\Software\Microsoft\Windows\CurrentVersion\Internet Settings", &accounts::current().home()[2..]);
     assert!(proxy().is_none());
