@@ -3249,7 +3249,7 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 - **Screen:** off, on and brightness, each screen separately where it can do that
 - **Energy:** watts now and kWh for the energy page of Home Assistant. On a battery it is measured. Otherwise the processor and the graphics card report what they use and the rest is estimated, and it says so. For the whole PC a plug with a meter is right; its value from Home Assistant can be shown in NyuOS instead
 
-**Proposed in addition, Mini chooses:**
+**In addition, all of it chosen by Mini (2 January 2027, „Dabei haben“):**
 
 - Is somebody at the PC: active, idle since, locked. Good for the light and the heating
 - Microphone or camera in use, "in a call", for a light at the door. Only yes or no, never which program
@@ -3261,8 +3261,6 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 - Do not disturb, dark mode, night light, wallpaper, volume and mute of the microphone
 - Own buttons: start a program or an automation of NyuOS that was released for it. Never free commands or a path from outside
 - Keys on the PC that trigger something in Home Assistant
-- Network: wired or wireless, signal, name of the network only if switched on separately
-- Which program is in front, off and with a hint, because it tells a lot about a person
 
 **The page on the PC:** Settings › Network › Home Assistant. Off by default. Groups "Zeigen" and "Steuern", a switch for each single thing with the value Home Assistant gets right now. What is switched off is not sent and disappears there; a command for it is refused by the PC itself, not only hidden. At the top "Alles anhalten", below it the last commands with time. Off in public networks. A company can forbid it.
 
