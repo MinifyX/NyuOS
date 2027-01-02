@@ -62,6 +62,9 @@ extern "system" {
     fn NtQueryMutant(mutant: nt::Word, class: u32, buffer: *mut u32, length: u32, needed: *mut u32) -> u32;
     fn NtQueryTimer(timer: nt::Word, class: u32, buffer: *mut u32, length: u32, needed: *mut u32) -> u32;
     fn NtSetEvent(event: nt::Word, previous: *mut i32) -> u32;
+    fn NtOpenFile(file: *mut nt::Word, access: u32, attributes: *const Attributes, result: *mut [nt::Word; 2], share: u32, options: u32) -> u32;
+    fn NtReadFile(file: nt::Word, event: nt::Word, routine: nt::Word, context: nt::Word, result: *mut [nt::Word; 2], buffer: *mut u8, length: u32, offset: *const i64, key: *const u32) -> u32;
+    fn NtWriteFile(file: nt::Word, event: nt::Word, routine: nt::Word, context: nt::Word, result: *mut [nt::Word; 2], buffer: *const u8, length: u32, offset: *const i64, key: *const u32) -> u32;
     fn NtLockVirtualMemory(process: nt::SignedWord, start: *mut nt::Word, size: *mut nt::Word, kind: u32) -> u32;
     fn NtUnlockVirtualMemory(process: nt::SignedWord, start: *mut nt::Word, size: *mut nt::Word, kind: u32) -> u32;
     fn NtAllocateLocallyUniqueId(id: *mut [u32; 2]) -> u32;
@@ -106,7 +109,56 @@ const USERS: [u8; 16] = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 33, 2, 0, 0];
 const WORLD: [u8; 12] = [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
 pub unsafe fn run() -> String {
-    [sids(), lists(), descriptors(), texts(), names(), states(), rest()].concat()
+    [sids(), lists(), descriptors(), texts(), names(), states(), rest(), events()].concat()
+}
+#[bridge::import]
+#[link(name = "kernel32", kind = "raw-dylib")]
+extern "system" {
+    fn CreateNamedPipeW(name: *const u16, open: u32, mode: u32, most: u32, out: u32, within: u32, time: u32, security: nt::Word) -> nt::Word;
+    fn CreateFileW(name: *const u16, access: u32, share: u32, security: nt::Word, how: u32, flags: u32, like: nt::Word) -> nt::Word;
+    fn WaitForSingleObject(handle: nt::Word, time: u32) -> u32;
+    fn SetNamedPipeHandleState(pipe: nt::Word, mode: *const u32, most: *const u32, time: *const u32) -> i32;
+}
+/// Reading and writing with an event, as Git Bash does it: in the background for a pipe opened that way, otherwise at once
+unsafe fn events() -> String {
+    let name = wide("\\\\.\\pipe\\nyuos-pruefung-ereignis");
+    let server = CreateNamedPipeW(name.as_ptr(), 0x4000_0003, 0, 1, 64, 64, 0, 0);
+    let client = CreateFileW(name.as_ptr(), 0xc000_0000, 0, 0, 3, 0, 0);
+    let mut event = 0;
+    NtCreateEvent(&mut event, 0x1f_0003, core::ptr::null(), 0, 1);
+    let is_set = || { let mut state = [0u32; 2]; NtQueryEvent(event, 0, state.as_mut_ptr(), 8, core::ptr::null_mut()); state[1] };
+    let none = core::ptr::null();
+    let (mut buffer, mut result) = ([0u8; 16], [7 as nt::Word; 2]);
+    let status = NtReadFile(server, event, 0, 0, &mut result, buffer.as_mut_ptr(), 16, none, core::ptr::null());
+    let mut out = format!("Mit Ereignis lesen: {status:x}, gesetzt {}", is_set());
+    let mut other = [7 as nt::Word; 2];
+    let status = NtWriteFile(client, 0, 0, 0, &mut other, b"abc".as_ptr(), 3, none, core::ptr::null());
+    out += &format!(", schreiben {status:x} {}", other[1]);
+    out += &format!(", warten {}, {:x} {} {:?}\n", WaitForSingleObject(event, 5000), result[0] as u32, result[1], &buffer[..3]);
+    // Room for it, so this is done at once.
+    NtCreateEvent(&mut event, 0x1f_0003, core::ptr::null(), 0, 0);
+    let is_set = || { let mut state = [0u32; 2]; NtQueryEvent(event, 0, state.as_mut_ptr(), 8, core::ptr::null_mut()); state[1] };
+    let status = NtWriteFile(server, event, 0, 0, &mut result, b"defg".as_ptr(), 4, none, core::ptr::null());
+    out += &format!("Schreiben: {}, warten {}, {:x} {}", status == 0 || status == 0x103, WaitForSingleObject(event, 5000), result[0] as u32, result[1]);
+    let status = NtReadFile(client, event, 0, 0, &mut other, buffer.as_mut_ptr(), 16, none, core::ptr::null());
+    out += &format!(", gegenüber {status:x} {} {:?}, gesetzt {}\n", other[1], &buffer[..4], is_set());
+    // Nobody waits in this mode, not even in the background.
+    let (done, mut small) = (SetNamedPipeHandleState(server, &1, core::ptr::null(), core::ptr::null()), [7 as nt::Word; 2]);
+    let status = NtReadFile(server, event, 0, 0, &mut small, buffer.as_mut_ptr(), 16, none, core::ptr::null());
+    out += &format!("Ohne Warten: {done}, leer {status:x}, falsches Ereignis {:x}", NtWriteFile(server, client, 0, 0, &mut small, b"h".as_ptr(), 1, none, core::ptr::null()));
+    let status = NtWriteFile(server, event, 0, 0, &mut small, b"hi".as_ptr(), 2, none, core::ptr::null());
+    out += &format!(", schreiben {status:x} {}, gesetzt {}\n", small[1], is_set());
+    NtClose(client);
+    NtClose(server);
+    NtClose(event);
+    // The device itself, as `/dev/null` in Git Bash opens it
+    let (mut units, mut null, none) = (Vec::new(), 0, core::ptr::null());
+    let name = Text::of(&mut units, "\\Device\\Null", 0);
+    let status = NtOpenFile(&mut null, 0xc010_0000, &at(0, &name, 0x40), &mut other, 7, 0x20);
+    out += &format!("Nichts: {status:x}, schreiben {:x} {}", NtWriteFile(null, 0, 0, 0, &mut other, b"weg".as_ptr(), 3, none, core::ptr::null()), other[1]);
+    out += &format!(", lesen {:x}\n", NtReadFile(null, 0, 0, 0, &mut other, buffer.as_mut_ptr(), 16, none, core::ptr::null()));
+    NtClose(null);
+    out
 }
 /// Wo etwas im Speicher liegt, vom Anfang aus
 fn from(start: *const u8, place: *const u8) -> String {

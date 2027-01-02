@@ -33,7 +33,6 @@ const DOT_NET: usize = 14;
 
 pub struct Image {
     pub base: u64,
-    pub size: u64,
     pub entry: u64,
     /// Größe des Stapels, und was davon gleich belegt ist
     pub stack: u64,
@@ -225,12 +224,11 @@ pub fn is_console(file: &dyn Source) -> Result<bool, Status> {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     /// `fixed`: auch eines, das nur an seiner Wunschadresse läuft. `base`: Ist dort Platz, soll es dort liegen.
-    /// `clear`: Anfang und Größe eines Platzes, der frei bleiben soll.
-    Program { fixed: bool, base: Option<u64>, clear: Option<(u64, u64)> },
+    Program { fixed: bool, base: Option<u64> },
     /// Die `ntdll`, die selbst keine andere Bibliothek braucht. `entry`: Ist dort Platz, soll ihr Einstieg dort liegen.
     First { entry: Option<u64> },
-    /// Jede andere. Um Importe und Speicher je Thread kümmert sich dann die `ntdll`.
-    Library,
+    /// Jede andere. Um Importe und Speicher je Thread kümmert sich dann die `ntdll`. `base` as for a program
+    Library { base: Option<u64> },
 }
 /// Lädt ein Programm in einen noch leeren Adressraum oder danach die Bibliotheken dazu.
 pub fn load(source: &dyn Source, space: &mut Space, kind: Kind) -> Result<Image, Status> {
@@ -239,15 +237,22 @@ pub fn load(source: &dyn Source, space: &mut Space, kind: Kind) -> Result<Image,
 /// Lädt eine Bibliothek. Ist sie mindestens `least` Bytes groß, kommt das meiste davon erst bei Bedarf.
 pub fn load_section(section: &Arc<Section>, space: &mut Space, least: u64) -> Result<Image, Status> {
     let file = section.image().ok_or(BAD)?;
+    let version = file.version();
+    let kind = Kind::Library { base: space.place_of(&version) };
+    let image = load_library(section, file, space, least, kind)?;
+    space.set_place(version, image.base);
+    Ok(image)
+}
+fn load_library(section: &Arc<Section>, file: &fat::File, space: &mut Space, least: u64, kind: Kind) -> Result<Image, Status> {
     if fat::File::size(file) as u64 >= least && !file.has_writers() {
         let lazy = Lazy { section: section.clone(), version: file.version(), parts: Vec::new(), blocks: Vec::new(), edges: Vec::new(), slide: 0, is_32: false };
         // Geht es so nicht, dann wie jede andere. Ist sie wirklich kaputt, scheitert auch das.
-        match put(file, space, Kind::Library, Some(Box::new(lazy))) {
+        match put(file, space, kind, Some(Box::new(lazy))) {
             Err(BAD | Status::ACCESS_VIOLATION) => {}
             result => return result,
         }
     }
-    put(file, space, Kind::Library, None)
+    put(file, space, kind, None)
 }
 fn put(source: &dyn Source, space: &mut Space, kind: Kind, mut lazy: Option<Box<Lazy>>) -> Result<Image, Status> {
     let mut start = None;
@@ -299,7 +304,8 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let is_widened = narrow && dot_net.is_some_and(|it| it.fits_64) && !(library && space.is_32());
     let is_32 = narrow && !is_widened;
     // Auch ein Programm lässt sich wie eine Bibliothek laden, etwa um nachzusehen, wo darin etwas liegt. Verbunden und gestartet wird es dann nicht.
-    let is_wrong = kind != Kind::Library && (traits & 0x2000 != 0) != library;
+    let is_plain = matches!(kind, Kind::Library { .. });
+    let is_wrong = !is_plain && (traits & 0x2000 != 0) != library;
     // Beide Arten in einem Prozess gibt es nicht.
     if library && is_32 != space.is_32() || traits & 0x2 == 0 || is_wrong || count > MAX_SECTIONS {
         return Err(BAD);
@@ -318,10 +324,10 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         return Err(BAD);
     }
     let needs_library = !library && u16_at(file, optional + 68)? != NATIVE;
-    if kind != Kind::Library && !needs_library && (directory(IMPORTS)?.1 != 0 || directory(DELAY_IMPORTS)?.1 != 0) {
+    if !is_plain && !needs_library && (directory(IMPORTS)?.1 != 0 || directory(DELAY_IMPORTS)?.1 != 0) {
         return Err(Status::DLL_NOT_FOUND);
     }
-    if kind != Kind::Library && !needs_library && directory(THREAD_LOCAL)?.1 != 0 {
+    if !is_plain && !needs_library && directory(THREAD_LOCAL)?.1 != 0 {
         return Err(Status::NOT_SUPPORTED);
     }
 
@@ -342,22 +348,14 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let moves = length != 0 || is_pure;
     let wanted = match kind {
         Kind::First { entry: Some(at) } => at.checked_sub(entry),
-        Kind::Program { base, .. } => base,
+        Kind::Program { base, .. } | Kind::Library { base } => base,
         _ => None,
     };
     let wanted = wanted.filter(|&at| moves && space.reserve_at(at, size).is_ok());
     let base = if let Some(base) = wanted {
         base
     } else if moves {
-        let clear = match kind {
-            Kind::Program { clear, .. } => clear.filter(|&(at, size)| space.reserve_at(at, size).is_ok()),
-            _ => None,
-        };
-        let base = space.reserve_random(size);
-        if let Some((at, _)) = clear {
-            space.release(at)?;
-        }
-        base?
+        space.reserve_random(size)?
     } else if matches!(kind, Kind::Program { fixed: false, .. }) {
         return Err(Status::CONFLICTING_ADDRESSES);
     } else {
@@ -378,7 +376,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
         space.write(base, &file[..headers])?;
     }
     // Eine Bibliothek kann auch nur Bilder und Texte enthalten, und reiner Zwischencode fängt in der Laufzeit an, nicht in der Datei.
-    let mut entry_is_code = kind == Kind::Library && entry == 0 || is_pure;
+    let mut entry_is_code = is_plain && entry == 0 || is_pure;
     for i in 0..count {
         let section = optional + optional_size + 40 * i;
         let virtual_size = u64::from(u32_at(file, section + 8)?);
@@ -432,7 +430,7 @@ fn place(source: &dyn Source, space: &mut Space, kind: Kind, started: &mut Optio
     let place = if is_widened { optional + 24 } else { place };
     space.write(base + place as u64, &base.to_le_bytes()[..if is_32 { 4 } else { 8 }])?;
     let (stack, stack_commit) = (wide(file, optional + 72)?, wide(file, optional + if is_32 { 76 } else { 80 })?);
-    Ok(Image { base, size, entry: base + entry, stack, stack_commit, needs_library, is_32 })
+    Ok(Image { base, entry: base + entry, stack, stack_commit, needs_library, is_32 })
 }
 
 /// Eintrag einer Liste fester Adressen: Stelle in der Seite und wie breit sie ist, 0 bei Füllwerten

@@ -137,6 +137,7 @@ pub(super) struct Node {
 }
 
 /// Eine Datei mit dem Inhalt, den sie gerade hat. Solange es das gibt, bekommt keine andere ihren `Node`.
+#[derive(Clone)]
 pub struct Version(Arc<Node>, u64);
 impl Version {
     pub(super) fn of(node: &Arc<Node>) -> Self {

@@ -324,6 +324,15 @@ pub unsafe fn run() {
     foreign_archives(&path);
     properties(&path);
     recent(&path);
+    assert_eq!(order(&format!("loeschen \"{folder}\"")), 0);
+    assert!(!exists(folder));
+    say!("Dateimanager: OK");
+}
+/// Previews, and a folder with many files for the kernel's test. A call of its own, because each has to be done in 20 seconds.
+pub unsafe fn previews() {
+    let folder = r"C:\Benutzer\Nutzer\Dokumente\manager";
+    let path = |name: &str| format!("{folder}\\{name}");
+    assert!(CreateDirectoryW(wide(folder).as_ptr(), 0) != 0);
     // Vorschau: Text in drei Schreibweisen, ein Bild, dann Kaputtes. Abstürzen darf der Prozess, antworten nur mit etwas Passendem.
     let (file, begun) = (path("probe"), GetTickCount64());
     for (data, wanted) in [(&b"Gr\xc3\xbc\xc3\x9fe\r\n"[..], "Grüße\n"), (b"\xff\xfeA\0\xfc\0", "Aü"), (b"Gr\xfc\xdfe \x80", "Grüße €")] {
@@ -387,5 +396,4 @@ pub unsafe fn run() {
         store(&format!("{many}\\Datei {i}.txt"), &vec![b'x'; i % 7]);
     }
     say!("1500 Dateien angelegt in {} ms", GetTickCount64() - begun);
-    say!("Dateimanager: OK");
 }

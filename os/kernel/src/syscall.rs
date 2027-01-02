@@ -877,6 +877,14 @@ impl Call<'_> {
                     let state = registers::read(&thread, Arc::ptr_eq(&thread, &self.thread).then_some(self.frame))?;
                     return self.hand_over(&state, buffer, length as u32, needed);
                 }
+                if class as u32 == THREAD_START {
+                    let start = self.get_thread(handle, THREAD_QUERY_INFORMATION)?.begins_at().to_le_bytes();
+                    let word = self.word();
+                    if u64::from(length as u32) != word {
+                        return Err(Status::INFO_LENGTH_MISMATCH);
+                    }
+                    return self.hand_over(&start[..word as usize], buffer, length as u32, needed);
+                }
                 if !matches!(class as u32, THREAD_BASIC_INFORMATION | THREAD_TIMES | THREAD_CYCLE_TIME) {
                     return Err(Status::INVALID_INFO_CLASS);
                 }
@@ -2474,7 +2482,7 @@ impl Call<'_> {
                 for entry in list.chunks_exact_mut(ENTRY as usize) {
                     let address = u64::from_le_bytes(entry[..8].try_into().unwrap());
                     let about = match space.resident(address) {
-                        None | Some((Rights::Nothing, _)) => 0,
+                        None | Some((Rights::Nothing | Rights::Guard, _)) => 0,
                         // Da, von wie vielen benutzt, Rechte, gemeinsam
                         Some((rights, shared)) => 1 | u64::from(protection_of(rights)) << 4 | if shared { 1 << 1 | 1 << 15 } else { 0 },
                     };
@@ -2851,13 +2859,15 @@ impl Call<'_> {
     }
 
     fn read_file(&self) -> Outcome {
-        let [handle, event, routine, _context, result, buffer, length, offset, _key] =
-            self.arguments()?;
-        if event != 0 || routine != 0 {
+        let [handle, event, routine, context, result, buffer, length, offset, _key] = self.arguments()?;
+        if routine != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
+        self.with_event(handle, REQUEST_RECEIVE, [event, context, result, buffer, length], |result| self.read_file_to(handle, result, buffer, length, offset))
+    }
+    fn read_file_to(&self, handle: u64, result: &dyn Fn(u64) -> Result<(), Status>, buffer: u64, length: u64, offset: u64) -> Outcome {
         let object = self.get(handle, FILE_READ_DATA, Some)?;
-        write(result, [0u64; 2])?;
+        result(0)?;
         let at = || match offset {
             0 => Ok(None),
             _ => read::<i64>(offset).map(|offset| Some(offset).filter(|&offset| offset != CURRENT_POSITION)),
@@ -2865,7 +2875,7 @@ impl Call<'_> {
         let file = match object {
             Object::File(file) => file,
             Object::Share(file) => {
-                write(result, [0u64, self.read_share(&file, buffer, length as u32, at()?)?])?;
+                result(self.read_share(&file, buffer, length as u32, at()?)?)?;
                 return DONE;
             }
             Object::Console(_) => {
@@ -2873,14 +2883,14 @@ impl Call<'_> {
                 let copied = user::write_bytes(buffer, &line);
                 clipboard::wipe(&mut line); // vielleicht ein Kennwort
                 copied?;
-                write(result, [0u64, line.len() as u64])?;
+                result(line.len() as u64)?;
                 return DONE;
             }
             Object::Null => return Err(Status::END_OF_FILE),
             Object::Pipe(end) => return self.read_pipe(&end, result, buffer, length as u32 as usize),
             _ => return Err(Status::OBJECT_TYPE_MISMATCH),
         };
-        write(result, [0u64, self.read_at(&file, buffer, length as u32, at()?)?])?;
+        result(self.read_at(&file, buffer, length as u32, at()?)?)?;
         DONE
     }
     /// Siehe `NyuReadConsole`.
@@ -2945,7 +2955,8 @@ impl Call<'_> {
         }
         let possible = match output {
             // Zeilen gibt es nur mit Strg+C, die Anzeige und das Bearbeiten nur mit Zeilen.
-            0 => mode & !0x3ff == 0 && matches!((mode & USUAL_INPUT, mode & KEYS_AS_TEXT), (0 | PROCESSED, _) | (3 | USUAL_INPUT, 0)),
+            // `KEYS_AS_TEXT` may be set with lines as well, Git Bash does so. It counts once there are none: a line is edited here.
+            0 => mode & !0x3ff == 0 && matches!(mode & USUAL_INPUT, 0 | PROCESSED | 3 | USUAL_INPUT),
             _ => mode & !(USUAL_OUTPUT | SEQUENCES | ONLY_DOWN) == 0 && (mode & SEQUENCES == 0 || mode & USUAL_OUTPUT == USUAL_OUTPUT),
         };
         if !possible {
@@ -3583,6 +3594,12 @@ impl Call<'_> {
         let window: [u32; 9] = read(field(offset::PARAMETERS_WINDOW))?;
         let desktop = text(offset::PARAMETERS_DESKTOP)?;
         let title = text(offset::PARAMETERS_TITLE)?;
+        let [length, start]: [u64; 2] = read(field(offset::PARAMETERS_RUNTIME))?;
+        let mut runtime = alloc::vec![0; (length & 0xffff) as usize];
+        // Most programs leave nothing, and then there is no address either.
+        if !runtime.is_empty() {
+            user::read_bytes(start, &mut runtime)?;
+        }
         let size: u64 = read(field(offset::PARAMETERS_ENVIRONMENT_SIZE))?;
         if size > MAX_ENVIRONMENT {
             return Err(Status::INVALID_PARAMETER);
@@ -3637,6 +3654,7 @@ impl Call<'_> {
         }
         if apart {
             environment = accounts::environment(&token, true).encode_utf16().collect();
+            runtime.clear();
         }
 
         let mut handles = match process_flags & PROCESS_CREATE_INHERIT_HANDLES != 0 {
@@ -3679,6 +3697,7 @@ impl Call<'_> {
             window,
             title: &title,
             desktop: &desktop,
+            runtime: &runtime,
             token,
             seat,
             desk,
@@ -3733,11 +3752,45 @@ impl Call<'_> {
     }
 
     fn write_file(&self) -> Outcome {
-        let [handle, event, routine, _context, result, mut buffer, length, offset, key] =
-            self.arguments()?;
-        if event != 0 || routine != 0 || key != 0 {
+        let [handle, event, routine, context, result, buffer, length, offset, key] = self.arguments()?;
+        if routine != 0 || key != 0 {
             return Err(Status::NOT_SUPPORTED);
         }
+        self.with_event(handle, REQUEST_SEND, [event, context, result, buffer, length], |result| self.write_file_to(handle, result, buffer, length, offset))
+    }
+    /// For `NtReadFile` and `NtWriteFile`: `work` waits for the result. With an event, a pipe opened for the background gets an order
+    /// instead, everything else is done at once and then sets the event. With an event and 32 bits, the result is the short form
+    /// right away, because it may come later.
+    fn with_event(&self, handle: u64, kind: u32, [event, context, result, buffer, length]: [u64; 5], work: impl FnOnce(&dyn Fn(u64) -> Result<(), Status>) -> Outcome)
+        -> Outcome {
+        if event == 0 {
+            return work(&|count| write(result, [0u64, count]));
+        }
+        let (object, granted) = self.object(handle)?;
+        let event = self.get_event(event, EVENT_MODIFY_STATE)?;
+        if let Object::Pipe(end) = &object {
+            if end.is_background() && !end.is_hasty() {
+                let access = if kind == REQUEST_RECEIVE { FILE_READ_DATA } else { FILE_WRITE_DATA | FILE_APPEND_DATA };
+                if granted & access == 0 {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                if result % self.word() != 0 {
+                    return Err(Status::DATATYPE_MISALIGNMENT);
+                }
+                check_memory()?;
+                let request = SocketRequest { kind, overlapped: result, count: 1, ..SocketRequest::default() };
+                let buffers = alloc::vec![SocketBuffer { length: length as u32, data: buffer, ..SocketBuffer::default() }];
+                let order = Order { request, buffers, event: Some(event), quiet: context == 0, context, port: None, target: None, part: None };
+                return end.start(self.process(), self.thread.id, &self.face(), order).map(|(status, _)| status);
+            }
+        }
+        event.reset();
+        let is_short = self.word() == 4;
+        let done = work(&|count| if is_short { write(result, [0u32, count as u32]) } else { write(result, [0u64, count]) })?;
+        event.set();
+        Ok(done)
+    }
+    fn write_file_to(&self, handle: u64, result: &dyn Fn(u64) -> Result<(), Status>, mut buffer: u64, length: u64, offset: u64) -> Outcome {
         let (object, granted) = self.object(handle)?;
         if granted & (FILE_WRITE_DATA | FILE_APPEND_DATA) == 0 {
             return Err(Status::ACCESS_DENIED);
@@ -3746,25 +3799,25 @@ impl Call<'_> {
         match object {
             Object::File(file) => {
                 let only_append = granted & FILE_WRITE_DATA == 0;
-                write(result, [0u64; 2])?;
+                result(0)?;
                 let offset = if offset == 0 { CURRENT_POSITION } else { read(offset)? };
-                write(result, [0u64, self.write_at(&file, buffer, length as u64, offset, only_append)?])?;
+                result(self.write_at(&file, buffer, length as u64, offset, only_append)?)?;
                 return DONE;
             }
             Object::Share(file) => {
-                write(result, [0u64; 2])?;
+                result(0)?;
                 let offset = if offset == 0 { CURRENT_POSITION } else { read(offset)? };
-                write(result, [0u64, self.write_share(&file, buffer, length as u64, offset, granted & FILE_WRITE_DATA == 0)?])?;
+                result(self.write_share(&file, buffer, length as u64, offset, granted & FILE_WRITE_DATA == 0)?)?;
                 return DONE;
             }
             Object::Console(_) if offset == 0 => {}
             Object::Console(_) => return Err(Status::NOT_SUPPORTED),
             Object::Null => {
-                write(result, [0u64, length as u64])?;
+                result(length as u64)?;
                 return DONE;
             }
             Object::Pipe(end) => {
-                write(result, [0u64; 2])?;
+                result(0)?;
                 check_memory()?;
                 let count = end.write(length, Some(&self.face()), |piece| {
                     if !piece.is_empty() {
@@ -3774,7 +3827,7 @@ impl Call<'_> {
                     Ok(())
                 })?;
                 self.process().traffic.add(inspect::WRITE, count as u64);
-                write(result, [0u64, count as u64])?;
+                result(count as u64)?;
                 return DONE;
             }
             _ => return Err(Status::OBJECT_TYPE_MISMATCH),
@@ -3801,7 +3854,7 @@ impl Call<'_> {
             chunk.copy_within(end..filled, 0);
             kept = filled - end;
         }
-        write(result, [0u64, length as u64])?;
+        result(length as u64)?;
         DONE
     }
 
@@ -4030,12 +4083,10 @@ impl Call<'_> {
     fn protect(&self) -> Outcome {
         let [handle, base_pointer, size_pointer, protection, old_pointer] = self.arguments()?;
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
-        // Eine Warnseite gibt es nur unter dem eigenen Stapel, dort richtet der Kernel sie selbst wieder ein.
-        if protection as u32 == PAGE_READWRITE | 0x100 && handle == CURRENT_PROCESS {
-            return match self.with_space(handle, |space| self.thread.recover(space, base & !(PAGE - 1)))? {
-                true => write(old_pointer, PAGE_READWRITE).map(|()| Status::SUCCESS),
-                false => Err(Status::INVALID_PAGE_PROTECTION),
-            };
+        // Unter dem eigenen Stapel richtet der Kernel die Warnseite selbst wieder ein.
+        if protection as u32 == PAGE_READWRITE | PAGE_GUARD && handle == CURRENT_PROCESS
+            && self.with_space(handle, |space| self.thread.recover(space, base & !(PAGE - 1)))? {
+            return write(old_pointer, PAGE_READWRITE).map(|()| Status::SUCCESS);
         }
         // In geladenen Programmen heißt beschreibbar immer auch: eine eigene Kopie. Die hat hier jeder von Anfang an.
         let copy = matches!(protection as u32, PAGE_WRITECOPY | PAGE_EXECUTE_WRITECOPY);
@@ -4129,6 +4180,13 @@ impl Call<'_> {
                 let policy: u32 = if length as u32 == 8 { read(buffer)? } else { return Err(Status::INFO_LENGTH_MISMATCH) };
                 let flags = process.rules.get(policy).ok_or(Status::INVALID_PARAMETER)?;
                 return self.hand_over([policy, flags].map(u32::to_le_bytes).as_flattened(), buffer, 8, needed);
+            }
+            if class as u32 == nt::system::PROCESS_CONSOLE {
+                if !Arc::ptr_eq(&process, self.process()) {
+                    return Err(Status::ACCESS_DENIED);
+                }
+                let all: Vec<u8> = inspect::console(&process).into_iter().flat_map(u32::to_le_bytes).collect();
+                return self.hand_over(&all, buffer, length as u32, needed);
             }
             if class as u32 == nt::system::PROCESS_HANDLE_TABLE {
                 const NEEDED: u32 = PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE;
@@ -5120,7 +5178,7 @@ impl Call<'_> {
         let end = pipe::connect(name, access, &who, self.process().id, &guise)?.in_background(background);
         self.give_as(self.process(), target, Object::Pipe(Arc::new(end)), access, inherit)
     }
-    fn read_pipe(&self, end: &pipe::End, result: u64, buffer: u64, length: usize) -> Outcome {
+    fn read_pipe(&self, end: &pipe::End, result: &dyn Fn(u64) -> Result<(), Status>, buffer: u64, length: usize) -> Outcome {
         check_memory()?;
         let mut bytes = zeroed(length.min(pipe::MOST))?;
         let (count, more) = end.read(&mut bytes)?;
@@ -5128,7 +5186,7 @@ impl Call<'_> {
             user::write_bytes(buffer, &bytes[..count])?;
         }
         self.process().traffic.add(inspect::READ, count as u64);
-        write(result, [0u64, count as u64])?;
+        result(count as u64)?;
         Ok(if more { Status::BUFFER_OVERFLOW } else { Status::SUCCESS })
     }
     fn control_pipe(&self) -> Outcome {
@@ -5417,7 +5475,7 @@ impl Call<'_> {
                 };
                 let target = if is_socket && request.kind == REQUEST_ACCEPT { Some(self.get_socket(request.target, FILE_READ_DATA)?) } else { None };
                 self.write_overlapped(request.overlapped, Status::PENDING)?;
-                let order = Order { request, buffers, event, quiet, port, target, part };
+                let order = Order { request, buffers, event, quiet, context: request.overlapped, port, target, part };
                 let result = match &object {
                     Object::Socket(socket) => socket.0.start(self.process(), self.thread.id, order),
                     Object::Pipe(end) => end.start(self.process(), self.thread.id, &self.face(), order),
@@ -5594,6 +5652,7 @@ fn protection_of(rights: Rights) -> u32 {
         Rights::Execute => PAGE_EXECUTE_READ,
         Rights::Both => PAGE_EXECUTE_READWRITE,
         Rights::Nothing => PAGE_NOACCESS,
+        Rights::Guard => PAGE_READWRITE | PAGE_GUARD,
     }
 }
 
@@ -5622,6 +5681,9 @@ fn list_head(class: u32, head: &mut [u8; 104], number: u64) -> &[u8] {
     &head[..name_start(class).unwrap_or(64)]
 }
 
+/// Somebody wants to hear of the first access. Here that is only possible for memory one may write to.
+const PAGE_GUARD: u32 = 0x100;
+const WARNING: u32 = PAGE_READWRITE | PAGE_GUARD;
 fn rights(protection: u32) -> Result<Rights, Status> {
     let protection = match protection & !PAGE_TARGETS_INVALID {
         runs @ (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE) => runs,
@@ -5633,6 +5695,7 @@ fn rights(protection: u32) -> Result<Rights, Status> {
         PAGE_READWRITE => Ok(Rights::Write),
         PAGE_EXECUTE | PAGE_EXECUTE_READ => Ok(Rights::Execute),
         PAGE_EXECUTE_READWRITE => Ok(Rights::Both),
+        WARNING => Ok(Rights::Guard),
         _ => Err(Status::INVALID_PAGE_PROTECTION),
     }
 }
@@ -5729,6 +5792,12 @@ const VOLUME: &str = r"\Device\HarddiskVolume";
 fn on_drive(path: &mut [u16]) -> Option<&[u16]> {
     if path.starts_with(&[b'\\', b'?', b'?', b'\\'].map(u16::from)) {
         return Some(&path[4..]);
+    }
+    // The device that swallows everything, for `/dev/null` in Git Bash
+    const NULL: &str = r"\Device\Null";
+    if path.len() == NULL.len() && path.iter().zip(NULL.bytes()).all(|(&unit, c)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&c))) {
+        path[..3].copy_from_slice(&b"NUL".map(u16::from));
+        return Some(&path[..3]);
     }
     // Der Ort aller Pipes als Gerät: `\Device\NamedPipe\name` ist `PIPE\name`.
     const PIPES: &str = r"\Device\NamedPipe\";

@@ -7,7 +7,7 @@
 use super::{scheme, terminal::Terminal, with, DESKTOP};
 use crate::clipboard;
 use crate::process::Process;
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{boxed::Box, string::String, vec, vec::Vec};
 #[cfg(feature = "selftest")]
 use alloc::format;
 use grafik::{mix, Color};
@@ -463,8 +463,8 @@ impl Terminal {
         }
     }
     fn control(&mut self, process: u32, bytes: &[u8], only_down: bool) -> Option<String> {
-        let mut guest = self.guest.take().unwrap_or_default();
-        guest.process = process;
+        // It stays with the first one: what a program starts writes in between, and its end must not undo what the starter has set.
+        let mut guest = self.guest.take().unwrap_or_else(|| Box::new(Guest { process, ..Guest::default() }));
         for part in bytes.utf8_chunks() {
             part.valid().chars().for_each(|c| self.feed(&mut guest, c, only_down));
             if !part.invalid().is_empty() {

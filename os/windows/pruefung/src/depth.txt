@@ -29,3 +29,8 @@
 Überlauf mit Reserve bei 1024 KiB: c00000fd
 Direkt darunter bei 1024 KiB: 0
 Weit darunter bei 1024 KiB: c0000005
+Warnseite: 1 4, jetzt 4 104 4
+Berührt: 1 Meldungen, danach 4
+Vom Kernel: 80000001 0, 0 Meldungen
+Eigener Stapel mit 16 Seiten: 11/6 10/6 9/6 8/6 7/6
+Eigener Stapel mit 9 Seiten: 5/3 4/3

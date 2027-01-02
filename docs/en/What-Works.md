@@ -6,7 +6,7 @@ As of January 1, 2027. Everything here applies to NyuOS in a virtual machine.
 
 **Windows programs**
 
-- Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY. Git and Node.js run in the console too. Git Bash does not work yet.
+- Unmodified 64-bit and 32-bit programs, for example Notepad++, 7-Zip with its file manager and PuTTY. Git, Git Bash and Node.js run in the console too. The separate window of Git Bash does not open yet.
 - Programs that use AVX and AVX2. AVX-512 is still missing.
 - Programs that draw with Direct2D and DirectWrite, for now on the processor. Direct2D 1.1 and newer is missing.
 - Scripts with `.bat` and `.cmd`.

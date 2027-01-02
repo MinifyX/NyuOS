@@ -599,6 +599,13 @@ impl End {
     fn may_wait(&self) -> Result<(), Status> {
         if self.background { Err(Status::INVALID_PARAMETER) } else { Ok(()) }
     }
+    /// The same for reading and writing. With `PIPE_NOWAIT` nobody waits, so that is always fine.
+    fn may_wait_now(&self) -> Result<(), Status> {
+        if self.is_hasty() { Ok(()) } else { self.may_wait() }
+    }
+    pub fn is_hasty(&self) -> bool {
+        self.hasty.load(Relaxed)
+    }
     fn link(&self) -> Result<Arc<Link>, Status> {
         match &self.place {
             Place::Link(link) => Ok(link.clone()),
@@ -629,7 +636,7 @@ impl End {
 
     /// Liefert, wie viel es war und ob von der Nachricht noch etwas übrig ist.
     pub fn read(&self, target: &mut [u8]) -> Result<(usize, bool), Status> {
-        self.may_wait()?;
+        self.may_wait_now()?;
         self.noted(|| self.read_now(target))
     }
     fn read_now(&self, target: &mut [u8]) -> Result<(usize, bool), Status> {
@@ -716,7 +723,7 @@ impl End {
     /// `next` füllt einen Puffer mit dem, was als Nächstes kommt. Liefert, wie viel ankam.
     /// `author` ist, in wessen Namen es geschieht.
     pub fn write(&self, length: usize, author: Option<&Arc<Token>>, next: impl FnMut(&mut [u8]) -> Result<(), Status>) -> Result<usize, Status> {
-        self.may_wait()?;
+        self.may_wait_now()?;
         self.noted(|| self.write_now(length, author, next))
     }
     fn write_now(&self, length: usize, author: Option<&Arc<Token>>, mut next: impl FnMut(&mut [u8]) -> Result<(), Status>) -> Result<usize, Status> {
