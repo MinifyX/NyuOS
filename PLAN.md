@@ -2055,6 +2055,7 @@ Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Conne
   - **Changing it while connected,** in the bar at the top: take a screen back or add one, without signing in again where the other PC can do that. If a screen is unplugged, its windows move to the remaining ones instead of the connection breaking
   - Remembered for each connection and for the screens that were plugged in, so the laptop on the road asks anew instead of using screens that are not there
   - `.rdp` files: `use multimon` and `selectedmonitors` are read and written, `/multimon` and `/span` of `mstsc` work
+  - **Mockup approved by Mini on 2 January 2027,** build it exactly like that (`verbindungen-bildschirme*` in NyuOS-Design under `entwuerfe/2027-01-02`)
   - Done when, with three screens, each choice of one, two and three works against a real Windows 11 and the rest stays usable
 - Zwischenablage mit Text, Bildern und Dateien, Ton in beide Richtungen, dazu Laufwerke, Drucker, Kamera und mehrere Bildschirme, jedes einzeln freigegeben. Laufwerke sind ab Werk aus
 - Tastenkürzel gehen im Vollbild an den anderen Rechner, umschaltbar
