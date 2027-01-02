@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Everything about a file in one answer (`FileAllInformation`). Node.js asks this way for the root of a drive.
+//! Everything about a file in one answer (`FileAllInformation`), the volume with little room, and how the names of pipes begin. Node.js asks this way for the root of a drive.
 //! Runs the same on real Windows, `wholes.txt` comes from there.
 use alloc::{format, string::String, vec::Vec};
 
@@ -16,6 +16,9 @@ extern "system" {
 extern "system" {
     fn CreateFileW(name: *const u16, access: u32, share: u32, security: u64, how: u32, flags: u32, template: u64) -> u64;
     fn CloseHandle(handle: u64) -> i32;
+    fn CreateNamedPipeW(name: *const u16, open: u32, mode: u32, limit: u32, out: u32, into: u32, timeout: u32, security: u64) -> u64;
+    fn WaitNamedPipeW(name: *const u16, timeout: u32) -> i32;
+    fn GetLastError() -> u32;
     fn SetFilePointer(file: u64, distance: i32, high: *mut i32, from: u32) -> u32;
 }
 const ALL: u32 = 18;
@@ -85,5 +88,23 @@ pub unsafe fn run() -> String {
         out.push('\n');
     }
     CloseHandle(file);
+    // How the name of a pipe may begin: made, waited for and opened in each spelling, and opened in the usual one. Node.js takes the second.
+    let usual: Vec<u16> = "\\\\.\\pipe\\nyu-wholes\0".encode_utf16().collect();
+    for start in ["\\\\.\\pipe\\", "\\\\?\\pipe\\", "\\\\?\\PIPE\\", "//?/pipe/", "//./pipe/", "\\\\?/pipe\\", "\\??\\pipe\\"] {
+        let name: Vec<u16> = start.encode_utf16().chain("nyu-wholes\0".encode_utf16()).collect();
+        let made = |pipe| if pipe == u64::MAX { GetLastError() } else { 0 };
+        let pipe = CreateNamedPipeW(name.as_ptr(), 3, 0, 1, 512, 512, 0, 0);
+        out += &format!("{start} made {}", made(pipe));
+        CloseHandle(pipe);
+        for open in [&name, &usual] {
+            let pipe = CreateNamedPipeW(usual.as_ptr(), 3, 0, 1, 512, 512, 0, 0);
+            let waited = if WaitNamedPipeW(open.as_ptr(), 1) == 0 { GetLastError() } else { 0 };
+            let end = CreateFileW(open.as_ptr(), 0xc000_0000, 0, 0, 3, 0, 0);
+            out += &format!(", waited {waited} opened {}", made(end));
+            CloseHandle(end);
+            CloseHandle(pipe);
+        }
+        out.push('\n');
+    }
     out
 }
