@@ -139,7 +139,24 @@ refuse! {
     NOT_SUPPORTED => u32 = BAD_DEVICE => midiInAddBuffer(3) midiInClose(1) midiInGetDevCapsW(3) midiInMessage(4) midiInOpen(5) midiInPrepareHeader(3)
         midiInReset(1) midiInStart(1) midiInStop(1) midiInUnprepareHeader(3) midiOutClose(1) midiOutGetDevCapsW(3) midiOutLongMsg(3) midiOutMessage(4)
         midiOutOpen(5) midiOutPrepareHeader(3) midiOutReset(1) midiOutShortMsg(2) midiOutUnprepareHeader(3);
+    // winscard: nobody looks after smart card readers, as when the service for them is off. SCARD_E_NO_SERVICE, and then no handle is a valid one.
+    0 => u32 = 0x8010_001d => SCardEstablishContext(4);
+    0 => u32 = 6 => SCardReleaseContext(1) SCardIsValidContext(1) SCardListReadersA(4) SCardListReadersW(4) SCardConnectA(6) SCardConnectW(6)
+        SCardDisconnect(2) SCardReconnect(5) SCardBeginTransaction(1) SCardEndTransaction(2) SCardTransmit(7) SCardControl(7) SCardCancel(1)
+        SCardGetStatusChangeA(4) SCardGetStatusChangeW(4) SCardStatusA(7) SCardStatusW(7) SCardGetAttrib(4) SCardFreeMemory(2);
+    // dsound: recording. Programs can use waveIn or WASAPI for that.
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => DirectSoundCaptureCreate(3) DirectSoundCaptureCreate8(3) DirectSoundCaptureEnumerateA(2)
+        DirectSoundCaptureEnumerateW(2) DirectSoundFullDuplexCreate(10);
+    // xmllite: libarchive wants the name to load at all, but reads XML only in .xar archives.
+    NOT_SUPPORTED => u32 = E_NOT_IMPLEMENTED => CreateXmlReader(3) CreateXmlWriter(3);
 }
+/// SCARD_IO_REQUEST: the protocol and the size of this header
+#[no_mangle]
+pub static g_rgSCardT0Pci: [u32; 2] = [1, 8];
+#[no_mangle]
+pub static g_rgSCardT1Pci: [u32; 2] = [2, 8];
+#[no_mangle]
+pub static g_rgSCardRawPci: [u32; 2] = [0x1_0000, 8];
 
 // Hier steckt ein Wert ganz im Aufruf, mit 32 Bit braucht er mehr Wörter als mit 64.
 const NARROW: bool = size_of::<usize>() == 4;
