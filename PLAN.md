@@ -2047,6 +2047,14 @@ Das Programm heißt „Verbindungen“ (Mini, 31.12.2026), auf Englisch „Conne
 - **RD1:** Verbindung zu Windows-Rechnern und zu einem anderen NyuOS. Name oder Adresse eintippen, anmelden, fertig. Gespeicherte Verbindungen als Karten mit letztem Bild, Namen und Farbe
 - `mstsc.exe` öffnet dasselbe Programm und versteht die üblichen Schalter (`/v:`, `/f`, `/w:`, `/h:`, `/multimon`, `/admin`, `/prompt`) und `.rdp`-Dateien. Verwaltungsprogramme rufen es so auf
 - Vollbild mit einer Leiste, die oben verschwindet. Mehrere Verbindungen als Tabs oder eigene Fenster. Bildgröße und Skalierung passen sich beim Ziehen des Fensters an
+- **Choose the screens before connecting (Mini, 2 January 2027):** „ich habe jetzt hier 3 Bildschirme und ich möchte entweder quasi einen Bildschirm nutzen oder alle. Oder [...] nur 2 Bildschirme zum Beispiel [...] und den dritten dann halt für sein eigenes System“. Part of RD1
+  - The dialog shows your screens as they stand on the desk, with number and name. Quick choices "Dieser", "Alle", and by clicking on the screens any others. The chosen ones light up, "Erkennen" shows the number on each real screen. With a single screen the choice does not appear
+  - **The screens left over stay with NyuOS,** with bar, programs and notifications. The mouse moves across as usual, keyboard shortcuts go to where you clicked last. Clicking there does not shrink the connection
+  - The other PC sees real screens, each with its own resolution, scaling, orientation and position, so windows maximize on one of them. Which one is the main screen can be chosen. If there is a gap because the middle one was left out, the others move together for the other PC
+  - **Changing it while connected,** in the bar at the top: take a screen back or add one, without signing in again where the other PC can do that. If a screen is unplugged, its windows move to the remaining ones instead of the connection breaking
+  - Remembered for each connection and for the screens that were plugged in, so the laptop on the road asks anew instead of using screens that are not there
+  - `.rdp` files: `use multimon` and `selectedmonitors` are read and written, `/multimon` and `/span` of `mstsc` work
+  - Done when, with three screens, each choice of one, two and three works against a real Windows 11 and the rest stays usable
 - Zwischenablage mit Text, Bildern und Dateien, Ton in beide Richtungen, dazu Laufwerke, Drucker, Kamera und mehrere Bildschirme, jedes einzeln freigegeben. Laufwerke sind ab Werk aus
 - Tastenkürzel gehen im Vollbild an den anderen Rechner, umschaltbar
 - Gateway und Verbindungen über einen Vermittler (RD Gateway, RD Web), denn Firmen nutzen das
