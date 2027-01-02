@@ -229,6 +229,8 @@ pub fn foreign_more() {
 pub fn sound() {
     super::programs::expect("ton", Status::SUCCESS);
     run("pruefung", "ton", 0);
+    // Only here is there a microphone to set and something to play the sample on.
+    run("Einstellungen", "/mikrofonklang pruefen", 0);
     println!("Test Ton: OK");
 }
 /// Pakete des Windows Installers
@@ -943,6 +945,7 @@ fn editor() {
     crate::desktop::STARTING.store(true, Relaxed);
     run("Einstellungen", "/editor pruefen", 0);
     run("Einstellungen", "/einrichten pruefen", 0);
+    run("Einstellungen", "/mikrofonklang pruefen", 0);
     crate::desktop::STARTING.store(false, Relaxed);
     println!("Test Editor allein: OK");
     let reg = |line: &str| assert!(start(r"C:\Windows\System32\reg.exe", &format!(r"{line} /f")) == Status::SUCCESS, "{line}");
