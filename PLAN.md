@@ -6270,8 +6270,12 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
   - **Without a TPM** one password at the very start opens the drive and signs in as well, so it is asked once here too
   - **More protection, off at first:** an additional PIN at start, or a security key. The settings say what it is for: it also helps against somebody who takes the whole PC and has the equipment to read the chip's answer or the memory
   - **What the usual way protects, in plain words:** a drive that was taken out, and starting from a foreign stick. On the started PC it is the sign-in that protects. So it must hold: wrong PINs are counted by the chip, and ports that reach into memory stay shut before the sign-in (IOMMU)
-  - **If the chip gives nothing,** because something about the PC changed, NyuOS asks for the recovery key and says why
-- **Recovery key:** shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
+  - **If something about the PC changed (Mini, 2 January 2027: nobody wants to type a long code after a BIOS update):**
+    1. Mostly nothing is asked. The key is tied to a signed start, not to every detail of the firmware. Microsoft describes [the same difference](https://learn.microsoft.com/windows/security/operating-system-security/data-protection/bitlocker/faq): a drive that relies on Secure Boot (PCR 7) gets through firmware updates, one tied to the whole firmware asks for the recovery key
+    2. If it does not fit any more but the chip is the same, **the usual PIN or password of the sign-in is enough**. This is a second way into the chip, which counts wrong tries and blocks. If Secure Boot is off, NyuOS says before that somebody could read along
+    3. Only with a new or emptied chip (a new mainboard for example), or after too many wrong tries, the recovery key is needed
+  - **Recovering is scanning:** hold the QR code in front of the camera, or plug in the stick. Only if neither works, type **eight words**, completed after three or four letters. That needs the camera in the start part, so a driver for USB cameras there. Without a camera the stick comes first
+- **Recovery key:** a random number of about 104 bits, slowed down with Argon2id, as a QR code and as eight words from a list of 8192. Always both together, wherever it is kept, and "try it now" scans it once. Shown once, to print, write down or save on a stick, and NyuOS checks that it was kept. **NyuOS never sends it anywhere by itself,** you decide where it goes. Without password and recovery key the data is gone for good, nobody can help, we neither. That is said before switching it on
 - **Put the recovery key somewhere quickly (Mini, 2 January 2027: „zum Beispiel auf dem Handy ablegen“).** "Where do you want to keep it?", several are possible:
   - **Phone:** scan a code on the screen with the camera. It holds only the key and the name of the PC as text, no address, so nothing goes through a network and no app is needed. Best kept in the password app of the phone. NyuOS advises against a photo, because photos often end up in a cloud. Once phone pairing exists, one tap is enough, encrypted from device to device
   - **Password manager** on this PC, if it also exists on another device. **USB stick** as a file. **NAS** or another device of your own. **Printing** and writing down
@@ -6285,7 +6289,7 @@ Mini: if somebody steals the laptop, they must not get at the data. And „vorha
 
 **BitLocker drives from Windows**
 
-- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key**, or takes a key file from a stick. Also BitLocker To Go on USB sticks
+- NyuOS recognizes them in "Dateien" with a lock and asks for the **password or the 48-digit recovery key** (this length is given by the format, it can be scanned too if NyuOS made a code of it), or takes a key file from a stick. Also BitLocker To Go on USB sticks
 - **Drives that only the TPM unlocks** always need the recovery key in NyuOS, because the chip gives the key to Windows only. NyuOS explains where it can be found
 - First **reading only**, writing once NTFS writing has proven itself (8.2c). All common kinds: AES-XTS and AES-CBC with 128 and 256 bits, the old one with Elephant diffuser after that
 - The key stays in memory until the drive is removed, "remember on this PC" only if wanted and protected by your account. NyuOS never changes the protection of the Windows drive
