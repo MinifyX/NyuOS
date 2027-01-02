@@ -10,6 +10,7 @@ pub fn test() {
     mark::test();
     escape::test();
     keys::test();
+    crate::pseudo::test();
     lines::test();
 }
 /// Schließt das Fenster eines Programms, so wie das Kreuz oben. `false`: Es ist noch nicht da.

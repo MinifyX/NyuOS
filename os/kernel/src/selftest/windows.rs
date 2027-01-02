@@ -212,6 +212,10 @@ pub fn foreign() {
     run("pruefung", "schreibweise", 0);
     run("pruefung", "menuetasten", 0);
     run("pruefung", "tiefe", 0);
+    run("pruefung", "stat", 0);
+    run("pruefung", "richtlinien", 0);
+    run("pruefung", "platzhalter", 0);
+    run("pruefung", "pseudokonsole", 0);
     for mode in ["ablage", "ablage-lesen", "ablage-kaputt"] {
         run("pruefung", mode, 0);
     }

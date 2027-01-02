@@ -873,7 +873,6 @@ impl Volume {
             None => Some(parent.clone()),
             Some(last) => self.child(tree, &parent, last, &mut left)?,
         };
-        let positioned = request.options & (FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT) != 0;
         let delete_on_close = request.options & FILE_DELETE_ON_CLOSE != 0;
         let Some(node) = found else {
             if matches!(request.disposition, FILE_OPEN | FILE_OVERWRITE) {
@@ -910,7 +909,7 @@ impl Volume {
             // Wie bei NT darf der, der etwas anlegt, damit alles tun, was er verlangt.
             let granted = if everything { FILE_ALL } else { wanted };
             let opening = node.join(granted, request.share, delete_on_close, true, who.is_some())?;
-            return Ok((File::new(self.clone(), node, opening, positioned), granted, FILE_CREATED));
+            return Ok((File::new(self.clone(), node, opening, request.options), granted, FILE_CREATED));
         };
 
         // Die falsche Art zählt bei Windows vor „gibt es schon“, außer jemand legt ausdrücklich einen Ordner an.
@@ -952,7 +951,7 @@ impl Volume {
         // ein Programm die Bibliotheken des Systems für alle unbrauchbar machen.
         let may_lock = allowed & FILE_WRITE_DATA != 0;
         let opening = node.join(granted, request.share, delete_on_close, may_lock, who.is_some())?;
-        let file = File::new(self.clone(), node, opening, positioned);
+        let file = File::new(self.clone(), node, opening, request.options);
         Ok((file, granted, if overwrite { FILE_OVERWRITTEN } else { FILE_OPENED }))
     }
 
@@ -1179,7 +1178,7 @@ impl File {
             opened.sharing += 1;
             opened.count += 1;
         }
-        let mut file = File::new(self.volume.clone(), self.node.clone(), opening, true);
+        let mut file = File::new(self.volume.clone(), self.node.clone(), opening, FILE_SYNCHRONOUS_NONALERT);
         file.trace = self.trace.clone();
         Ok(Arc::new(file))
     }

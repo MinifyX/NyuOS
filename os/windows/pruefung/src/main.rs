@@ -162,6 +162,10 @@ mod facts;
 mod keyrights;
 mod mnemonic;
 mod depth;
+mod holders;
+mod whole;
+mod policy;
+mod shown;
 mod modes;
 mod places;
 mod scale;
@@ -324,6 +328,9 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
     }
     if mode == "erben-kind" {
         return heirs::child();
+    }
+    if mode == "pseudokonsole-liest" {
+        return shown::child();
     }
     if mode.starts_with("token-") {
         return tokens::child(mode);
@@ -645,6 +652,22 @@ unsafe extern "system" fn start(_peb: u64) -> u32 {
         "tiefe" => {
             same(&depth::run(), include_str!("depth.txt"));
             say!("Stapel: OK");
+        }
+        "richtlinien" => {
+            same(&policy::run(), include_str!("policy.txt"));
+            say!("Richtlinien: OK");
+        }
+        "stat" => {
+            same(&whole::run(), include_str!("whole.txt"));
+            say!("Alles zur Datei: OK");
+        }
+        "platzhalter" => {
+            same(&holders::run(), include_str!("holders.txt"));
+            say!("Platzhalter: OK");
+        }
+        "pseudokonsole" => {
+            same(&shown::run(), include_str!("shown.txt"));
+            say!("Pseudokonsole: OK");
         }
         "gehalten" => {
             same(&winrt::kept(), include_str!("winrt/kept.txt"));

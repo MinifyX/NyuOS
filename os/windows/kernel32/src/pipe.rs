@@ -14,7 +14,8 @@ pub fn name_of(name: &[u16]) -> Option<&[u16]> {
     let (start, rest) = name.split_at_checked(9)?;
     let fits = |c: u16, wanted: u8| c == wanted.into() || wanted == b'\\' && c == b'/'.into()
         || wanted.is_ascii_lowercase() && c == wanted.to_ascii_uppercase().into();
-    start.iter().zip(*br"\\.\pipe\").all(|(&c, wanted)| fits(c, wanted)).then_some(rest)
+    // libuv writes `\\?\pipe\`, and it means the same place.
+    [br"\\.\pipe\", br"\\?\pipe\"].into_iter().any(|wanted| start.iter().zip(*wanted).all(|(&c, wanted)| fits(c, wanted))).then_some(rest)
 }
 fn path(name: &[u16]) -> Vec<u16> {
     r"\??\pipe\".encode_utf16().chain(name.iter().copied()).collect()

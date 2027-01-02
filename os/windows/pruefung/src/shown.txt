@@ -1,0 +1,16 @@
+Größe 0: 80070057 false
+Größe 50: 80070057 false
+Größe 190000: 80070057 false
+Größe 198000: 0 true
+Kein Ziel: 80070057
+Keine Konsole: 80070057
+Ausgabe: true 0 7
+Größe: 0 0
+zu: Programm 0, Leser 0
+Frage: true
+Antwort: [axini] 0 0
+zu: Programm 0, Leser 0
+Strg+C: true true 0 c000013a
+zu: Programm 0, Leser 0
+Offen: true 102
+zu: Programm 0, Leser 0

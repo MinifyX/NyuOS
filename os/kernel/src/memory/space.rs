@@ -98,6 +98,8 @@ pub struct Look {
     pub rights: Rights,
     /// Eigene Kopie: Änderungen sieht sonst niemand.
     pub copy: bool,
+    /// Takes the place of the placeholder at `base`.
+    pub replace: bool,
 }
 
 /// Wo etwas liegen darf: ab `low`, vor `high`, auf einer durch `step` teilbaren Stelle
@@ -108,10 +110,21 @@ pub struct Reach {
     pub step: u64,
 }
 
+/// Ranges that came into being as placeholders
+#[derive(Clone, Copy, PartialEq)]
+enum Holder {
+    /// Still one: nothing is in it, and nothing else gets in.
+    Empty,
+    /// Memory or a view took its place, and it can come back.
+    Filled,
+}
+
 pub struct Space {
     roots: Roots,
     /// Vergebene Bereiche: Anfang -> Ende.
     regions: BTreeMap<u64, u64>,
+    /// Which of them are or were placeholders
+    holders: BTreeMap<u64, Holder>,
     /// Welche davon Ansichten sind
     views: BTreeMap<u64, View>,
     /// Und welche davon Programme und Bibliotheken. Bei großen steht dabei, woher die fehlenden Seiten kommen.
@@ -144,6 +157,7 @@ impl Space {
         Some(Space {
             roots: paging::new_roots()?,
             regions: BTreeMap::new(),
+            holders: BTreeMap::new(),
             views: BTreeMap::new(),
             images: BTreeMap::new(),
             places: Vec::new(),
@@ -208,6 +222,60 @@ impl Space {
         Ok(())
     }
 
+    /// This whole reservation is a placeholder now.
+    pub fn hold(&mut self, start: u64) {
+        self.holders.insert(start, Holder::Empty);
+    }
+    /// Takes the place of a placeholder. It has to fit exactly.
+    pub fn fill(&mut self, start: u64, size: u64) -> Result<(), Status> {
+        if self.regions.get(&start) != start.checked_add(size).as_ref() {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        match self.holders.get_mut(&start) {
+            Some(holder @ Holder::Empty) => *holder = Holder::Filled,
+            _ => return Err(Status::CONFLICTING_ADDRESSES),
+        }
+        Ok(())
+    }
+    /// Makes this part a placeholder of its own, and with it the parts before and behind it separate. What was in it is gone.
+    pub fn split(&mut self, start: u64, end: u64) -> Result<(), Status> {
+        if !self.contains(start, end) {
+            return Err(Status::UNABLE_TO_FREE_VM);
+        }
+        let Some((&base, &last)) = self.regions.range(..=start).next_back() else { return Err(Status::MEMORY_NOT_ALLOCATED) };
+        let Some(&holder) = self.holders.get(&base) else { return Err(Status::CONFLICTING_ADDRESSES) };
+        if self.views.contains_key(&base) {
+            return Err(Status::UNABLE_TO_DELETE_SECTION); // A view only goes as a whole.
+        }
+        if holder == Holder::Empty && (base, last) == (start, end) {
+            return Err(Status::CONFLICTING_ADDRESSES); // It already is one.
+        }
+        self.decommit(start, end);
+        for (from, to, holder) in [(base, start, holder), (start, end, Holder::Empty), (end, last, holder)] {
+            if from < to {
+                self.regions.insert(from, to);
+                self.holders.insert(from, holder);
+            }
+        }
+        Ok(())
+    }
+    /// Makes one placeholder out of several that lie side by side and cover exactly this range.
+    pub fn merge(&mut self, start: u64, end: u64) -> Result<(), Status> {
+        let (mut at, mut parts) = (start, Vec::new());
+        while at < end && self.holders.get(&at) == Some(&Holder::Empty) {
+            parts.push(at);
+            at = self.regions[&at];
+        }
+        if at != end || parts.len() < 2 {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        for part in &parts[1..] {
+            self.regions.remove(part);
+            self.holders.remove(part);
+        }
+        self.regions.insert(start, end);
+        Ok(())
+    }
     /// Reserviert den nächsten freien Bereich.
     pub fn reserve(&mut self, size: u64) -> Result<u64, Status> {
         let mut at = self.base;
@@ -298,7 +366,7 @@ impl Space {
     /// Belegt die Seiten von `start` bis `end` mit geleertem Speicher. Schon belegte
     /// behalten ihren Inhalt und bekommen die neuen Rechte.
     pub fn commit(&mut self, start: u64, end: u64, rights: Rights) -> Result<(), Status> {
-        if !self.contains(start, end) {
+        if !self.contains(start, end) || self.holders.range(..=start).next_back().is_some_and(|(at, &holder)| holder == Holder::Empty && self.regions[at] > start) {
             return Err(Status::CONFLICTING_ADDRESSES);
         }
         if self.view(start).is_some() {
@@ -356,8 +424,9 @@ impl Space {
 
     /// Blendet einen Teil eines Abschnitts ein. `look` ist schon gegen Größe und Rechte geprüft.
     pub fn map(&mut self, section: Arc<Section>, look: Look) -> Result<u64, Status> {
-        let Look { base, offset, size, rights, copy } = look;
+        let Look { base, offset, size, rights, copy, replace } = look;
         let start = match base {
+            _ if replace => self.fill(base, size).map(|_| base)?,
             0 => self.reserve(size)?,
             _ => self.reserve_at(base, size).map(|_| base)?,
         };
@@ -403,7 +472,7 @@ impl Space {
             Ok(())
         };
         if let Err(status) = fill(self) {
-            let _ = self.release(start);
+            let _ = if replace { self.split(start, end) } else { self.release(start).map(|_| ()) };
             return Err(status);
         }
         self.views.insert(start, View { section, offset, limit: if copy { Rights::Write } else { rights }, rights: None, hand: 0 });
@@ -619,6 +688,19 @@ impl Space {
         }
     }
 
+    /// The same, and a placeholder stays. That only works where there was one before.
+    pub fn unmap_holding(&mut self, address: u64) -> Result<Option<Arc<Section>>, Status> {
+        let start = self.view(address).ok_or(Status::NOT_MAPPED_VIEW)?;
+        if !self.holders.contains_key(&start) {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        let end = self.regions[&start];
+        let section = self.unmap(address)?;
+        // Nobody else gets in between, the space is locked.
+        self.reserve_at(start, end - start)?;
+        self.hold(start);
+        Ok(section)
+    }
     /// Blendet eine Ansicht aus. Den Abschnitt lässt der Aufrufer fallen, wenn nichts mehr gesperrt ist.
     pub fn unmap(&mut self, address: u64) -> Result<Option<Arc<Section>>, Status> {
         if let Some((&start, &end)) = self.regions.range(..=address).next_back() {
@@ -636,6 +718,7 @@ impl Space {
         self.empty(start);
         self.decommit(start, end);
         self.regions.remove(&start);
+        self.holders.remove(&start);
         self.size -= end - start;
         self.note();
         Ok(Some(self.views.remove(&start).ok_or(Status::NOT_MAPPED_VIEW)?.section))
@@ -650,6 +733,7 @@ impl Space {
             return Err(Status::INVALID_PARAMETER);
         }
         let end = self.regions.remove(&start).ok_or(Status::MEMORY_NOT_ALLOCATED)?;
+        self.holders.remove(&start);
         self.size -= end - start;
         self.decommit(start, end);
         Ok(end - start)

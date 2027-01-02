@@ -7,7 +7,7 @@ use alloc::{format, string::String};
 use nt::console::{KEYS_AS_TEXT, LINES};
 
 /// Strg+J, damit es sich von der Eingabetaste unterscheidet
-const LINE_FEED: char = '\u{fdde}';
+pub const LINE_FEED: char = '\u{fdde}';
 /// Erste Zeile der Zwischenablage
 pub const PASTE: char = '\u{fddf}';
 pub const MOST: usize = 1024;

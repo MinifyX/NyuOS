@@ -88,7 +88,7 @@ refuse! {
         WTSUnRegisterSessionNotification(1);
     // userenv: Gruppenrichtlinien gibt es noch nicht, also auch keine, die man festhalten könnte.
     NOT_SUPPORTED => u64 = 0 => EnterCriticalPolicySection(1);
-    NOT_SUPPORTED => i32 = 0 => UnloadUserProfile(2) RegisterGPNotification(2) UnregisterGPNotification(1);
+    NOT_SUPPORTED => i32 = 0 => UnloadUserProfile(2);
     6 => i32 = 0 => LeaveCriticalPolicySection(1);
     // powrprof, das Ergebnis ist ein NTSTATUS. Bei der Bauart des Rechners heißt 0 „unbekannt“.
     NOT_SUPPORTED => u32 = 0xc000_00bb => CallNtPowerInformation(5);

@@ -542,6 +542,16 @@ pub mod console {
     pub const USUAL_OUTPUT: u32 = 3;
     /// Nichts ändern, nur fragen
     pub const KEEP: u32 = u32::MAX;
+    /// More for `NyuControlConsole`. A new pseudo console: `handle` is the pipe with the input, the first two values of `state` are the
+    /// handle of the pipe for the output and become the new handle, `mode` is its size, columns below, rows above. With 1 in the third
+    /// value it goes on where the cursor of the other side is.
+    pub const PSEUDO_NEW: u32 = 2;
+    /// Another size for the pseudo console in `handle`
+    pub const PSEUDO_SIZE: u32 = 3;
+    /// From now on it ends with the last program inside, even while somebody still has the handle.
+    pub const PSEUDO_RELEASE: u32 = 4;
+    /// Whoever shows it has removed everything, with 1 as the mode except for the line with the cursor.
+    pub const PSEUDO_CLEAR: u32 = 5;
     /// Was `NyuConsoleKeys` tut: nur ansehen, holen (und auf die erste warten), alles vergessen, sich selbst welche hineinlegen
     pub const KEYS_PEEK: u32 = 0;
     pub const KEYS_TAKE: u32 = 1;
@@ -675,6 +685,14 @@ pub const MEM_RELEASE: u32 = 0x8000;
 /// So viele Bytes nimmt die Zwischenablage neben dem Text: ein Bild mit 3840 mal 2160 Punkten und etwas mehr.
 pub const CLIPBOARD_LIMIT: usize = 40 << 20;
 pub const MEM_RESET: u32 = 0x8_0000;
+/// Placeholders, only with `NtAllocateVirtualMemoryEx` and `NtMapViewOfSectionEx`: reserve one, or put something where one is
+pub const MEM_RESERVE_PLACEHOLDER: u32 = 0x4_0000;
+pub const MEM_REPLACE_PLACEHOLDER: u32 = 0x4000;
+/// Together with `MEM_RELEASE`: make one out of several, or leave one behind
+pub const MEM_COALESCE_PLACEHOLDERS: u32 = 1;
+pub const MEM_PRESERVE_PLACEHOLDER: u32 = 2;
+/// Only here, for `NtFreeVirtualMemory`: unmaps a view and leaves a placeholder behind. That is how `NtUnmapViewOfSectionEx` does it.
+pub const MEM_UNMAP_PRESERVE: u32 = 0x4e00_0002;
 /// Wunsch nach hohen Adressen, bei zufälligen ohne Bedeutung.
 pub const MEM_TOP_DOWN: u32 = 0x10_0000;
 pub const MEM_FREE: u32 = 0x1_0000;
@@ -796,6 +814,8 @@ pub const POLICY_FONTS: u32 = 9;
 pub const POLICY_LIBRARIES: u32 = 10;
 pub const POLICY_CHILDREN: u32 = 13;
 pub const PS_ATTRIBUTE_TOKEN: u64 = 0x6_0002;
+/// The program runs in this pseudo console, size 8. The value is its handle.
+pub const PS_ATTRIBUTE_PSEUDO: u64 = 0x2_0016;
 /// `NtSetInformationThread`: in wessen Namen er handelt
 pub const THREAD_IMPERSONATION_TOKEN: u32 = 5;
 /// Eigene Angabe, Größe 8, Wert 0: mit Administratorrechten. Fragt den Benutzer. Das Handle taugt danach nur zum Warten, vom Aufrufer
@@ -832,6 +852,11 @@ pub const FILE_OPENED: u64 = 1;
 pub const FILE_CREATED: u64 = 2;
 pub const FILE_OVERWRITTEN: u64 = 3;
 pub const FILE_DIRECTORY_FILE: u32 = 0x1;
+pub const FILE_WRITE_THROUGH: u32 = 0x2;
+pub const FILE_SEQUENTIAL_ONLY: u32 = 0x4;
+pub const FILE_NO_INTERMEDIATE_BUFFERING: u32 = 0x8;
+/// What of it can be asked for later
+pub const FILE_MODE: u32 = FILE_WRITE_THROUGH | FILE_SEQUENTIAL_ONLY | FILE_NO_INTERMEDIATE_BUFFERING | FILE_SYNCHRONOUS_ALERT | FILE_SYNCHRONOUS_NONALERT;
 pub const FILE_SYNCHRONOUS_ALERT: u32 = 0x10;
 pub const FILE_SYNCHRONOUS_NONALERT: u32 = 0x20;
 pub const FILE_NON_DIRECTORY_FILE: u32 = 0x40;
@@ -870,6 +895,8 @@ pub const FILE_FS_VOLUME_INFORMATION: u32 = 1;
 /// Länge in Bytes und der Name
 pub const FILE_FS_LABEL_INFORMATION: u32 = 2;
 pub const FILE_FS_SIZE_INFORMATION: u32 = 3;
+/// The same, and in between what of the free space the user may have
+pub const FILE_FS_FULL_SIZE_INFORMATION: u32 = 7;
 pub const FILE_FS_ATTRIBUTE_INFORMATION: u32 = 5;
 pub const FILE_FS_DEVICE_INFORMATION: u32 = 4;
 pub const FILE_DEVICE_DISK: u32 = 0x7;
@@ -909,6 +936,10 @@ pub const FILE_STANDARD_INFORMATION: u32 = 5;
 /// Die Rechte des Handles
 pub const FILE_ACCESS_INFORMATION: u32 = 8;
 pub const FILE_POSITION_INFORMATION: u32 = 14;
+/// How it was opened, as `FILE_MODE`
+pub const FILE_MODE_INFORMATION: u32 = 16;
+/// Most of what the single questions say, one after the other, and the name
+pub const FILE_ALL_INFORMATION: u32 = 18;
 
 /// Abstände in PEB, TEB und Prozessparametern, soweit der Kernel sie füllt.
 pub mod offset_64 {

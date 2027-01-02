@@ -1,0 +1,3 @@
+Ohne Ereignis: !87 !6
+Mit: ja ja ja 102
+Abmelden: ja ja !2 ja !2 !2

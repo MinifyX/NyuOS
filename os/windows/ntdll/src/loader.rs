@@ -606,6 +606,8 @@ fn real_name(name: &str) -> &str {
             | "bthprops.cpl" | "cryptui.dll" | "d3d12.dll" | "dcomp.dll" | "esent.dll" | "mf.dll" | "mfplat.dll" | "mfsensorgroup.dll" | "mfreadwrite.dll" | "mmdevapi.dll"
             | "imagehlp.dll" | "ndfapi.dll" | "wevtapi.dll" | "winusb.dll" | "webservices.dll" | "wer.dll" | "wldap32.dll" => "sysmisc.dll",
         "shcore.dll" => "user32.dll",
+        // Pseudo consoles to take along. The one that comes with a program brings its own console, and that needs a driver of Windows.
+        "conpty.dll" => "sysmisc.dll",
         // Aus der Zeit vor Windows 2000. Setups von NSIS holen sich `SHGetFolderPathW` bis heute dort.
         "shfolder.dll" => "shell32.dll",
         _ if name.starts_with("api-ms-win-shcore-scaling-") => "user32.dll",
@@ -697,6 +699,8 @@ fn load(name: &str, search: Search, depth: u32) -> Result<&'static Module, Statu
         spelled += ".DLL";
     }
     let name = spelled.to_ascii_lowercase();
+    // This one comes from us even with the path of the program in front, see `real_name`.
+    let (name, short) = if name.ends_with("\\conpty.dll") { (String::from("conpty.dll"), 0) } else { (name, short) };
     // Mit vollem Pfad ins System gelten dieselben Namen, nur der Ordner des Programms zählt dann nicht.
     let system = [SYSTEM, LIBRARIES].iter().any(|folder| short == folder.len() && name[..short].eq_ignore_ascii_case(folder));
     let whole = if system { LIBRARIES.to_ascii_lowercase() + real_name(&name[short..]) } else { String::new() };

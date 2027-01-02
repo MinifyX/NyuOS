@@ -514,3 +514,31 @@ pub unsafe extern "system" fn ExpandEnvironmentStringsForUserW(token: u64, text:
     core::ptr::copy_nonoverlapping(full.as_ptr(), target, full.len());
     1
 }
+
+/// Who wants to know when group policies change. Nothing in NyuOS applies any yet, so they never change and nobody is ever woken. What a
+/// program reads from `Software\Policies` at its start holds until it ends.
+static WATCHING: client::Mutex<Vec<u64>> = client::Mutex::new(Vec::new());
+
+#[bridge::export]
+pub unsafe extern "system" fn RegisterGPNotification(event: u64, _machine: i32) -> i32 {
+    if event == 0 {
+        return refused(87); // ERROR_INVALID_PARAMETER
+    }
+    let mut state = [0u32; 2];
+    if NtQueryEvent(event, 0, state.as_mut_ptr().cast(), 8, null_mut()) != Status::SUCCESS {
+        return refused(6); // ERROR_INVALID_HANDLE
+    }
+    WATCHING.lock().push(event);
+    1
+}
+#[bridge::export]
+pub unsafe extern "system" fn UnregisterGPNotification(event: u64) -> i32 {
+    let mut watching = WATCHING.lock();
+    let Some(at) = watching.iter().position(|&known| known == event) else { return refused(2) }; // ERROR_FILE_NOT_FOUND
+    watching.swap_remove(at);
+    1
+}
+fn refused(error: u32) -> i32 {
+    client::set_last_error(error);
+    0
+}

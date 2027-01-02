@@ -127,7 +127,14 @@ impl Terminal {
 
     /// Der Inhalt des Fensters hat jetzt diese Größe.
     pub fn resize(&mut self, size: (i32, i32)) {
-        let (new, old) = (grid(size), self.columns);
+        self.fit_grid(grid(size));
+    }
+    /// The same with columns and rows
+    pub fn fit(&mut self, [columns, rows]: [u32; 2]) {
+        self.fit_grid((columns.clamp(2, MOST.0 as u32) as usize, rows.clamp(1, MOST.1 as u32) as usize));
+    }
+    fn fit_grid(&mut self, new: (usize, usize)) {
+        let old = self.columns;
         if new != (old, self.rows) {
             // Den zweiten Bildschirm zeichnet sein Programm selbst neu, umbrochen wird nur der erste.
             let kept = self.guest.as_mut().and_then(|guest| guest.first_screen());
@@ -166,10 +173,50 @@ impl Terminal {
         if self.x == 0 && self.y > 0 && (at == self.cells.len() || by >= 0 && free(&self.cells[at..at + self.columns])) {
             (self.y, self.x) = (self.y - 1, self.columns);
         }
+        if self.tab.mirror.is_some() {
+            self.tell(&self.place_text());
+        }
+    }
+    pub fn keep_line(&mut self) {
+        let line = self.y * self.columns..(self.y + 1) * self.columns;
+        self.cells.copy_within(line.clone(), 0);
+        self.looks.copy_within(line, 0);
+        self.cells[self.columns..].fill(0);
+        self.looks[self.columns..].fill(Look::default());
+        (self.y, self.above) = (0, 0);
+    }
+    /// For whoever shows a pseudo console
+    pub(super) fn tell(&self, text: &str) {
+        if let Some(mirror) = &self.tab.mirror {
+            mirror.add(text.as_bytes());
+        }
+    }
+    /// The cursor as a control sequence
+    fn place_text(&self) -> String {
+        alloc::format!("\u{1b}[{};{}H", self.y + 1, self.x.min(self.columns - 1) + 1)
     }
     pub fn write(&mut self, text: &str) {
         self.above = 0;
-        text.chars().for_each(|c| self.put(c));
+        if self.tab.mirror.is_none() {
+            return text.chars().for_each(|c| self.put(c));
+        }
+        // The same for a terminal that only knows control sequences
+        let mut all = String::new();
+        for c in text.chars() {
+            let from = self.x;
+            self.put(c);
+            match c {
+                '\n' => all.push_str("\r\n"),
+                '\u{c}' => all.push_str("\u{1b}[2J\u{1b}[H"),
+                '\t' => (from % 8..8).for_each(|_| all.push(' ')),
+                // Also back over a break
+                '\u{8}' => all.extend([&*self.place_text(), "\u{1b}[X"]),
+                '\r' => all.push(c),
+                c if c.is_control() || c == '\u{feff}' => {}
+                c => all.push(c),
+            }
+        }
+        self.tell(&all);
     }
     fn put(&mut self, c: char) {
         match c {

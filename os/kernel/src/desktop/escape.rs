@@ -255,7 +255,11 @@ impl Terminal {
     /// Alles wieder wie vor den Steuerfolgen
     fn leave(&mut self) {
         if let Some(mut guest) = self.guest.take() {
+            if guest.kept.is_some() {
+                self.tell("\u{1b}[?1049l");
+            }
             self.other_screen(&mut guest, false);
+            self.tell("\u{1b}[!p\u{1b}[?1l");
         }
         self.region = (0, self.rows);
     }
@@ -463,6 +467,16 @@ impl Terminal {
         }
     }
     fn control(&mut self, process: u32, bytes: &[u8], only_down: bool) -> Option<String> {
+        if let Some(mirror) = &self.tab.mirror {
+            // Everything as it is, whoever shows it knows more sequences than this table. Only a line feed has to say what it does.
+            match only_down {
+                true => mirror.add(bytes),
+                false => bytes.split_inclusive(|&b| b == b'\n').for_each(|line| match line.split_last() {
+                    Some((b'\n', text)) => mirror.add(&[text, b"\r\n"].concat()),
+                    _ => mirror.add(line),
+                }),
+            }
+        }
         let mut guest = self.guest.take().unwrap_or_default();
         guest.process = process;
         for part in bytes.utf8_chunks() {
