@@ -3271,7 +3271,7 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 - **Timers and alarms** run on the speakers in the house too
 - **Sockets go along:** monitor, speakers and lamp go off with the PC. The socket of the PC itself never while it runs, NyuOS asks which one that is
 - **Saving power:** big updates, backups and charging wait for solar power or a cheap hour, at most as long as you allow. Security updates never wait for it
-- **Warnings that get through:** smoke and water detectors also show during games and "Nicht stören". Chosen per detector, and it says that this does not replace the detector
+- **Warnings that get through:** smoke and water detectors also show during games and "Nicht stören", as the level "Notfall" (see "Notifications with a priority"). Chosen per detector, and it says that this does not replace the detector
 - **Reminder when switching off:** "Das Fenster im Büro ist noch offen", switching off goes on with one click
 - **Several PCs:** all PCs with NyuOS in the house, see, lock or switch off, for example "Alles aus" when leaving. Each PC decides for itself what it allows
 - **Done messages:** a finished printout or a long copy is told to the phone or a speaker. File names only if wanted
@@ -3310,6 +3310,38 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 | HA8 | Doorbell, warnings that get through, reminder when switching off, sockets, scenes | HA5, widgets |
 | HA9 | Presence, timers in the house, done messages, several PCs | HA5 |
 | HA10 | Saving power, light to match the screen | HA3, X steps, backup |
+
+### Notifications with a priority (Mini, 2 January 2027)
+
+„Wichtig wäre mir wenn wir generell Benachrichtigungen mit Priorität in NyuOS rein bringen nicht nur für Smart Home“. So far every notification is equal: it is shown, or "Nicht stören" holds it back. Four levels for the whole system:
+
+| Level | What it does | For example |
+| --- | --- | --- |
+| Leise | only in the list, no picture, no sound, no number | news, "update installed" |
+| Normal | the pill for a moment, waits during "Nicht stören", games and full screen | messages, a finished download |
+| Wichtig | stays until you have seen it, may come through "Nicht stören" if you allow it | the door bell, an appointment, a call, the battery is nearly empty |
+| Notfall | always comes through, over everything, with its own sound, until you answer | smoke, water, a drive that is failing, the battery is empty now |
+
+- **You decide, not the program:** a program proposes a level, at most "Wichtig". It starts with "Normal", and NyuOS asks once in the notification itself whether it may be important. Per program, and where a program has kinds of notifications, per kind
+- **"Notfall" is only for the system and for what you chose yourself,** such as a detector in Smart Home. No program can give it to itself. This list is short and visible on one page
+- **People:** mails, calls and messages from chosen people can be "Wichtig", no matter which program
+- **"Nicht stören"** shows what may come through. Set by time, while a game runs, while sharing the screen and with the focus time. While sharing, an important one shows without its content
+- **Misuse:** whoever reports as important too often goes back to "Normal", and NyuOS says so. In the notification "Weniger wichtig" and "Leise" are one click away
+- **Nothing is lost:** what was held back is in the list, the important ones at the top. After a game or after "Nicht stören" there is one summary, not twenty pictures
+- **Repeating:** an important one comes again once if nobody was at the PC. An emergency repeats until it is answered
+- **For everybody:** level is never only a colour, also a sign and a word. The emergency sound is its own and can be replaced by a picture that changes slowly, never by flashing
+- **Lock screen:** important ones without content, emergencies with content. Each can be changed
+- **Windows programs:** what they say about it is used: toasts with the scenario reminder, alarm, call or urgent, and the priority "high". They become "Wichtig" at most, and only after your yes
+- **Smart Home and automations** use the same levels, also over the open interface
+
+Built on what is there: `NyuNotify`, `news.rs`, the pill, `EVENTS` for the sounds.
+
+| Step | What | Needs |
+| --- | --- | --- |
+| NT1 | Clickable mockup: the four levels, the page for programs and people, "Nicht stören", the summary | nothing |
+| NT2 | Levels in the kernel and in the list, system notifications sorted into them, the page | NT1 |
+| NT3 | What Windows programs ask for, the question, kinds of notifications | NT2 |
+| NT4 | People, repeating, summary, lock screen | NT2 |
 
 ### What the icons in the taskbar can do (Mini, 2 January 2027)
 
