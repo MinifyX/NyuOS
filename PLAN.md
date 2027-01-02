@@ -3074,6 +3074,30 @@ Mini: „sodass man das Startmenü anpassen kann? Oder zwischen Presets auswähl
 | SA5 | Your own symbol on the start button | nothing, can come first |
 | SA4 | Rounding, transparency, colors, sharing | SA3, TH1 |
 
+### Photo widgets (Mini, 2 January 2027)
+
+Mini: „Jetzt möchte ich gerne auch noch zugehörig zu dieser App direkt ein Widget haben oder mehrere vielleicht auch, mehrere unterschiedliche, die man vielleicht irgendwie anders designen kann“. They belong to "Fotos" and come and go with it. Nothing is built.
+
+- **Where:** on the desktop, on the lock screen and on the sign-in screen. As many as you like, each with its own pictures and its own look
+- **What they show:** one fixed picture, a picture out of an album, or a random one out of the whole library. Later also favourites, chosen people, and "on this day". Everything "Fotos" is connected to counts, so also a NAS, Immich and iCloud, as soon as those exist (P2, P4, P6)
+- **When it changes:** every few minutes, every hour, every day, at each unlocking, or by a click. Random means: no picture comes again before the others had their turn
+- **Looks:** full picture, white border like an instant photo, rounded, circle, several as a collage, a stack to leaf through. Size on the grid of the other widgets (6.14), border, corners, shadow, and place or date of the picture if wanted. The main subject stays visible when cropping, and the crop can be moved by hand
+- **Click** opens the picture in "Fotos". Right click: next picture, not this one again, change album, settings
+- **Lock screen and sign-in: one picture, an album, or all of them, with a clear warning (Mini, 2 January 2027).** Everybody who stands in front of the PC sees these pictures without signing in. That is said next to the choice, and for all pictures NyuOS also advises against it in plain words, but it does not forbid it. An album is preselected, never the whole library. Hidden pictures never appear. A click there opens "Fotos" only after unlocking
+  - Before the sign-in the pictures of an account are still locked. So NyuOS keeps small copies of the next ones outside of that lock, and the warning covers that too. Taking the choice back deletes them
+  - Placed in the editor for lock screen and sign-in, like the clock
+- **No network, no picture missing:** the next ones are kept as small copies, so the widget is never empty and does not wake a NAS for each change. If the chosen picture is gone, it says so and offers another
+- **Cheap:** one picture decoded in the size it is shown, nothing running in between, and standing still while a game or video fills the screen
+
+| No. | Step | Depends on |
+|---|---|---|
+| PW1 | Clickable mockup: choosing, looks, desktop, lock screen with the warning | nothing |
+| PW2 | One picture, album or random on the desktop, all looks, with the pictures on this PC | widgets on the desktop (6.14), "Fotos" (P1) |
+| PW3 | Lock screen and sign-in, in their editor | PW2 |
+| PW4 | Pictures from NAS, Immich and iCloud, people, "on this day" | P2, then P4 or P6 |
+
+PW3 is done when a test finds only pictures of the choice before the sign-in, none that are hidden, and no copy any more after taking it back.
+
 ### Rainmeter skins as widgets (Mini, 2 January 2027)
 
 Mini asked whether others can make widgets and whether Rainmeter skins can run directly in NyuOS: „Aber können wir die ohne Windows-Plugins schon mal unterstützen?“ Yes. Nothing is built, and the widgets of our own (6.14) come first, because skins are shown in the same place.
