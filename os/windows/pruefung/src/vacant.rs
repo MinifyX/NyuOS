@@ -18,7 +18,7 @@ extern "system" {
     fn VirtualAlloc(address: u64, size: usize, kind: u32, protection: u32) -> u64;
     fn VirtualFree(address: u64, size: usize, kind: u32) -> i32;
     fn VirtualProtect(address: u64, size: usize, new: u32, old: *mut u32) -> i32;
-    fn VirtualQuery(address: u64, region: *mut Region, length: usize) -> usize;
+    fn VirtualQuery(address: u64, region: *mut Region, length: nt::Word) -> nt::Word;
     fn CreateFileMappingW(file: u64, security: u64, protection: u32, high: u32, low: u32, name: u64) -> u64;
     fn CloseHandle(handle: u64) -> i32;
     fn GetCurrentProcess() -> u64;
@@ -38,6 +38,8 @@ struct Region {
     state: u32,
     protection: u32,
     kind: u32,
+    #[cfg(target_pointer_width = "64")]
+    _rest: u32,
 }
 const STEP: u64 = 0x1_0000;
 const COMMIT: u32 = 0x1000;
@@ -54,7 +56,7 @@ unsafe fn seen(base: u64) -> String {
     let (mut out, mut at) = (String::from(" ["), base);
     while at < base + 8 * STEP {
         let mut region = Region::default();
-        VirtualQuery(at, &mut region, size_of::<Region>());
+        VirtualQuery(at, &mut region, size_of::<Region>() as nt::Word);
         let end = (region.start as u64 + region.size as u64).min(base + 8 * STEP);
         let steps = |place: u64| (place as i64 - base as i64) as f64 / STEP as f64;
         let own = if region.state == 0x1_0000 { String::from("free") } else { format!("{}:{:x}:{:x}:{:x}:{:x}", steps(region.base as u64), region.state, region.first, region.protection, region.kind) };
