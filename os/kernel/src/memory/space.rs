@@ -345,17 +345,19 @@ impl Space {
     /// Makes one of several placeholders that lie next to each other and fill the range exactly.
     pub fn join_vacant(&mut self, start: u64, size: u64) -> Result<(), Status> {
         let end = start.checked_add(size).ok_or(Status::INVALID_PARAMETER)?;
-        let (mut at, mut parts) = (start, Vec::new());
+        // There may be any number of them, so none of this goes into a list.
+        let (mut at, mut parts) = (start, 0);
         while at < end {
-            parts.push(at);
+            parts += 1;
             at = self.regions.get(&at).copied().filter(|_| self.vacant.get(&at) == Some(&true)).ok_or(Status::CONFLICTING_ADDRESSES)?;
         }
-        if at != end || parts.len() < 2 {
+        if at != end || parts < 2 {
             return Err(Status::CONFLICTING_ADDRESSES);
         }
-        for part in &parts[1..] {
-            self.regions.remove(part);
-            self.vacant.remove(part);
+        let mut at = self.regions[&start];
+        while at < end {
+            self.vacant.remove(&at);
+            at = self.regions.remove(&at).unwrap_or(end);
         }
         self.regions.insert(start, end);
         Ok(())
