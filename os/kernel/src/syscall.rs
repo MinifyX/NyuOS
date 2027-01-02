@@ -3296,12 +3296,21 @@ impl Call<'_> {
             }
             _ => return Err(Status::INVALID_INFO_CLASS),
         }
-        if (length as u32 as usize) < data.len() {
+        let smallest = match class as u32 {
+            FILE_FS_VOLUME_INFORMATION => 24,
+            FILE_FS_ATTRIBUTE_INFORMATION => 16,
+            _ => data.len(),
+        };
+        let room = length as u32 as usize;
+        if room < smallest {
             return Err(Status::INFO_LENGTH_MISMATCH);
         }
+        // A name that does not fit is cut, its full length is there.
+        let status = if room < data.len() { Status::BUFFER_OVERFLOW } else { Status::SUCCESS };
+        data.truncate(room);
         user::write_bytes(buffer, &data)?;
-        write(result, [0u64, data.len() as u64])?;
-        DONE
+        write(result, [u64::from(status.0), data.len() as u64])?;
+        Ok(status)
     }
 
     fn close(&self) -> Outcome {

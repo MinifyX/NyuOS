@@ -8,6 +8,7 @@ use alloc::{format, string::String, vec::Vec};
 #[allow(clashing_extern_declarations)]
 extern "system" {
     fn NtQueryInformationFile(file: u64, result: *mut [nt::Word; 2], buffer: *mut u8, length: u32, class: u32) -> u32;
+    fn NtQueryVolumeInformationFile(file: u64, result: *mut [nt::Word; 2], buffer: *mut u8, length: u32, class: u32) -> u32;
 }
 #[bridge::import]
 #[link(name = "kernel32", kind = "raw-dylib")]
@@ -58,5 +59,31 @@ pub unsafe fn run() -> String {
         CloseHandle(file);
         out.push('\n');
     }
+    // The volume: too little room for the name still gives the beginning. Names differ, so only how they fit is compared.
+    let file = CreateFileW("C:\\\0".encode_utf16().collect::<Vec<u16>>().as_ptr(), 0x80, 7, 0, 3, 0x200_0000, 0);
+    for (class, smallest) in [(1, 24), (3, 24), (4, 8), (5, 16)] {
+        out += &format!("volume {class}:");
+        for length in [smallest - 1, smallest, smallest + 1, 600] {
+            let (mut room, mut result) = (Room([0xaa; 600]), [0x77; 2]);
+            let status = NtQueryVolumeInformationFile(file, &mut result, room.0.as_mut_ptr(), length, class);
+            // The label of the drive is another one on every computer, so is whether it fits.
+            out += &if class == 1 && status >> 30 != 3 { String::from(" given") } else { format!(" {status:x}") };
+            if status >> 30 != 3 {
+                let (used, at) = (result[1] as usize, if class == 1 { 12 } else { 8 });
+                let name = u32::from_le_bytes(room.0[at..at + 4].try_into().unwrap()) as usize;
+                let whole = match class {
+                    1 => 18 + name,
+                    5 => 12 + name,
+                    _ => smallest as usize,
+                };
+                // Nothing is written behind what it says is there, and it is as much as fits.
+                let clean = room.0[used.min(600)..].iter().all(|&b| b == 0xaa) && used == whole.min(length as usize);
+                // A cut name of a file system has its full length on FAT and the cut one on NTFS.
+                out += &format!(" {}", clean && (class == 5 || (status == 0) == (whole <= length as usize)));
+            }
+        }
+        out.push('\n');
+    }
+    CloseHandle(file);
     out
 }
