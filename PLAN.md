@@ -4519,7 +4519,7 @@ Entwurf `updates.png`, freigegeben am 26.12.2026. Gebaut ist davon nichts.
 
 - Voreingestellt geht alles von selbst. Je Gruppe zur Wahl: „Von selbst“, „Nur laden“, „Nur Bescheid“.
 - System und eingebaute Treiber werden im Hintergrund geladen und vorbereitet. **Neu gestartet wird nie ungefragt,** sondern beim nächsten Herunterfahren oder zur gewählten Zeit. Privat gilt das ohne Ausnahme. Nur in Firmen darf ein Administrator eine Frist setzen (siehe „Updates in Firmen“).
-- Pause bis zu 5 Wochen. Sicherheitsupdates werden trotzdem angezeigt.
+- Pause bis zu einem Datum oder auf unbestimmte Zeit (Mini, 2.1.2027, vorher höchstens 5 Wochen). Sicherheitsupdates sind davon getrennt, siehe „How an update comes“.
 - Nichts Großes bei begrenztem Datenvolumen oder wenig Akku. Beim Spielen ruht alles (Spielmodus).
 
 **Firmware der Geräte selbst** (UEFI, SSD, Dock) ist etwas anderes als ein Treiber, denn ein Fehler kann das Gerät unbrauchbar machen. Sie bekommt später eine eigene Gruppe, kommt nie von selbst und nur auf Klick mit Netzteil. Mögliche Quelle ist der [LVFS](https://lvfs.readthedocs.io/en/latest/intro.html). Hersteller erlauben dort [die Weitergabe an Endnutzer](https://chromium.googlesource.com/chromiumos/overlays/chromiumos-overlay/+/main/licenses/LVFS-Vendor-Agreement-v1). Ob ein System ohne Linux sie abrufen darf, steht dort nicht. Vor dem Bau fragen wir beim Projekt nach.
@@ -4542,6 +4542,12 @@ Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The pag
 - **Two complete versions of the system** lie on the drive. The update is put together in the second one while you work, and checked there. Restarting only changes over, so it takes as long as any other restart, and there is no screen that says "please do not switch off". If the power fails in the middle, the running version is untouched
 - **Small downloads:** only the parts that changed. Several PCs at home can fetch them from each other if wanted, checked by the same signature
 - **Quiet:** a dot at the settings, a notification only if there is something to do, and in the menu for switching off "Aktualisieren und ausschalten" next to "Nur ausschalten". Only a dangerous gap that is already being used speaks up more clearly, with the reason and a choice
+- **Security updates remind you (Mini, 2 January 2027):** everything can be put off for as long as you like, but for security NyuOS asks again about every three hours whether it suits now
+  - Twice "later" is one click. From the third time on, "later" shows what can happen without the update, and you have to confirm that you know it. Then it is quiet until the next day
+  - Mini first thought of a last time without "later" and then decided for the warning: it stays your choice, and NyuOS never restarts by itself. Only a company can set a deadline
+  - Not during games, full screen, presenting or sharing the screen, but right after
+  - Security updates can be switched off as well, after the same warning. Then the page always says "Dein PC bekommt keine Sicherheitsupdates"
+  - Updates that need no restart come silently and do not ask
 - **Two channels:** "Stabil" and "Vorschau". Security as soon as it is ready, new things in between, never both mixed in one
 - **Afterwards** a small card with at most three new things, can be switched off. Windows come back if restoring the session is on
 - **If it goes wrong,** the version before starts by itself after two failed starts and NyuOS says what happened
