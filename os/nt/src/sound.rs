@@ -30,6 +30,8 @@ pub const SOUND_HELP: u32 = 6;
 /// Nur ohne Strom: spielt einen Klang des Systems, die Nummer steht in `sounds::EVENTS`. Mit `PLAY_ANYWAY` auch, wenn er ausgeschaltet ist.
 pub const SOUND_PLAY: u32 = 7;
 pub const PLAY_ANYWAY: u64 = 0x1_0000;
+/// Only for a stream from the microphone: With 1 it gets the sound as it was recorded, before equalizer and gate. Only the settings may do that.
+pub const SOUND_RAW: u32 = 8;
 
 /// Gespräch: alle gleich laut, scharfe S-Laute dämpfen
 pub const HELP_EVEN: u32 = 1;

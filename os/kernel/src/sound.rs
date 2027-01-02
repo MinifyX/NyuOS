@@ -261,8 +261,11 @@ struct Mixer {
     taken: usize,
     deaf: bool,
     listens: bool,
+    /// What happens to the microphone, for every account and right now for the owner
+    shapes: ear::Shapes,
+    chain: Option<klang::mic::Chain>,
 }
-static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), other: None, taken: 0, deaf: false, listens: false });
+static MIXER: Mutex<Mixer> = Mutex::new(Mixer { card: None, streams: Vec::new(), loud: SOUND_FULL, mute: false, next: 0, mixed: 0, silent: 0, peak: [0; 2], owner: None, unsaved: false, voices: Vec::new(), channels: Vec::new(), clips: Vec::new(), buses: [Bus::NEW; 2], ears: Vec::new(), other: None, taken: 0, deaf: false, listens: false, shapes: ear::Shapes::NEW, chain: None });
 static WAKE: Event = Event::new(false);
 /// Die Suche nach einer Karte ist vorbei.
 static SEARCHED: Event = Event::new(true);
@@ -640,6 +643,8 @@ pub fn load(user: u32, lines: &[String]) {
     mixer.channels.push((user, channels));
     mixer.voices.retain(|one| one.0 != user);
     mixer.voices.extend(voices.into_iter().map(|voice| (user, voice)));
+    mixer.shapes.load(user, lines);
+    mixer.chain = None;
     (mixer.owner, mixer.unsaved) = (Some(user), false);
     mixer.share_out();
     drop(mixer);
@@ -654,7 +659,7 @@ pub fn unsaved(user: u32) -> Option<Vec<String>> {
         return None;
     }
     let whole = Voice { path: String::new(), loud: mixer.loud, mute: mixer.mute };
-    Some([&whole].into_iter().chain(mixer.voices.iter().filter(|one| one.0 == user).map(|one| &one.1)).map(line).chain(mixer.channels(user).lines()).collect())
+    Some([&whole].into_iter().chain(mixer.voices.iter().filter(|one| one.0 == user).map(|one| &one.1)).map(line).chain(mixer.channels(user).lines()).chain(mixer.shapes.lines(user)).collect())
 }
 /// Das Speichern ging schief, beim nächsten Mal klappt es vielleicht.
 pub fn save_again(user: u32) {
@@ -742,5 +747,7 @@ pub fn test() {
     let mut mixer = MIXER.lock();
     mixer.channels.retain(|one| !USERS.contains(&one.0));
     mixer.voices.retain(|one| !USERS.contains(&one.0));
+    USERS.into_iter().for_each(|user| mixer.shapes.forget(user));
+    mixer.chain = None;
     (mixer.owner, mixer.loud, mixer.mute, mixer.unsaved) = (owner, loud, mute, was);
 }
