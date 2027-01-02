@@ -118,6 +118,8 @@ pub struct Space {
     images: BTreeMap<u64, Option<Box<Lazy>>>,
     /// Where libraries were loaded so far, also by the starter if it is the same program. They go there again.
     places: Vec<(fat::Version, u64)>,
+    /// Where those of the starter lie. Nothing without a fixed address goes there until one of them is loaded.
+    kept: BTreeMap<u64, u64>,
     /// So viele Seiten aus Dateien sind gerade eingeblendet.
     loaded: usize,
     /// Ab hier wird ohne Wunschadresse gesucht, in jedem Prozess woanders.
@@ -147,6 +149,7 @@ impl Space {
             views: BTreeMap::new(),
             images: BTreeMap::new(),
             places: Vec::new(),
+            kept: BTreeMap::new(),
             loaded: 0,
             own: 0,
             shared: 0,
@@ -205,7 +208,16 @@ impl Space {
         self.regions.insert(start, end);
         self.size += size;
         self.note();
+        // Whoever wants exactly this place gets it, and then nobody has to keep it free any longer.
+        while let Some((&place, _)) = self.kept.range(..end).next_back().filter(|&(_, &last)| last > start) {
+            self.kept.remove(&place);
+        }
         Ok(())
+    }
+    /// The last range that begins before `end`, used or with `kept` also kept free
+    fn last_before(&self, end: u64, kept: bool) -> Option<(u64, u64)> {
+        let last = |ranges: &BTreeMap<u64, u64>| ranges.range(..end).next_back().map(|(&start, &end)| (start, end));
+        last(&self.regions).max(if kept { last(&self.kept) } else { None })
     }
 
     /// Reserviert den nächsten freien Bereich.
@@ -219,39 +231,31 @@ impl Space {
         Ok(at)
     }
     fn reserve_after(&mut self, place: &mut u64, size: u64) -> Result<(), Status> {
-        let mut at = *place;
-        for (start, end) in self.regions.range(..shared::START).map(|(&start, &end)| (start, end)).chain([(shared::START, shared::END)])
-            .chain(self.regions.range(shared::END..).map(|(&start, &end)| (start, end))) {
-            if end <= at {
-                continue;
+        *place = [true, false].iter().find_map(|&kept| self.search(*place, self.limit, GRANULARITY, size, kept)).ok_or(Status::NO_MEMORY)?;
+        self.reserve_at(*place, size).map_err(|_| Status::NO_MEMORY)
+    }
+    fn search(&self, from: u64, high: u64, step: u64, size: u64, kept: bool) -> Option<u64> {
+        let mut at = round_up(from, step)?;
+        loop {
+            let end = at.checked_add(size).filter(|&end| end <= high)?;
+            let taken = match shared::meets(at, end) {
+                true => shared::END,
+                false => self.last_before(end, kept).map_or(0, |(_, last)| last),
+            };
+            if taken <= at {
+                return Some(at);
             }
-            if start.saturating_sub(at) >= size {
-                break;
-            }
-            at = round_up(end, GRANULARITY).ok_or(Status::NO_MEMORY)?;
+            at = round_up(taken, step)?;
         }
-        *place = at;
-        self.reserve_at(at, size).map_err(|_| Status::NO_MEMORY)
     }
 
     /// Sucht einen freien Platz in diesen Grenzen, am liebsten dort, wo auch ohne Wunsch gesucht wird. Reserviert ist er damit noch nicht.
     pub fn find(&self, size: u64, reach: Reach) -> Option<u64> {
         let (low, high) = (reach.low.max(user::START), reach.high.min(self.limit));
-        let search = |from: u64| {
-            let mut at = round_up(from, reach.step)?;
-            loop {
-                let end = at.checked_add(size).filter(|&end| end <= high)?;
-                let taken = match shared::meets(at, end) {
-                    true => shared::END,
-                    false => self.regions.range(..end).next_back().map_or(0, |(_, &last)| last),
-                };
-                if taken <= at {
-                    return Some(at);
-                }
-                at = round_up(taken, reach.step)?;
-            }
-        };
-        Some(self.base).filter(|&base| base > low).and_then(search).or_else(|| search(low))
+        [true, false].iter().find_map(|&kept| {
+            let search = |from: u64| self.search(from, high, reach.step, size, kept);
+            Some(self.base).filter(|&base| base > low).and_then(search).or_else(|| search(low))
+        })
     }
 
     /// Reserviert an einer zufälligen Stelle, für Programme und Stapel.
@@ -262,7 +266,7 @@ impl Space {
         for _ in 0..16 {
             let start = user::START + random::below((user::END - user::START) / GRANULARITY)
                 * GRANULARITY;
-            if self.reserve_at(start, size).is_ok() {
+            if self.last_before(start + size, true).is_none_or(|(_, last)| last <= start) && self.reserve_at(start, size).is_ok() {
                 return Ok(start);
             }
         }
@@ -277,11 +281,8 @@ impl Space {
         self.reserve_below(self.limit.min(shared::START), size, slack).or_else(|_| self.reserve_below(self.limit, size, slack))
     }
     fn reserve_below(&mut self, mut top: u64, size: u64, slack: u64) -> Result<u64, Status> {
-        for (&start, &end) in self.regions.iter().rev() {
-            if top.saturating_sub(end) >= size + slack {
-                break;
-            }
-            top = top.min(start);
+        while let Some((start, _)) = self.last_before(top, true).filter(|&(_, end)| top.saturating_sub(end) < size + slack) {
+            top = start;
         }
         let start = top.checked_sub(size + slack).map(|start| start & !(GRANULARITY - 1)).filter(|&start| start >= user::START);
         match start {
@@ -663,6 +664,8 @@ impl Space {
     /// Libraries shall lie where they do in `other`, for a program that starts itself once more.
     pub fn place_like(&mut self, other: &Space) {
         self.places.clone_from(&other.places);
+        // Stacks and blocks get random places before the libraries are loaded, and must not take theirs.
+        self.kept = other.images.keys().filter_map(|&start| Some((start, other.region_end(start)?))).collect();
     }
     pub fn place_of(&self, file: &fat::Version) -> Option<u64> {
         self.places.iter().find(|place| place.0 == *file).map(|place| place.1)

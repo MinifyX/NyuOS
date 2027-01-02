@@ -187,8 +187,6 @@ pub struct Process {
     /// Einstieg der `ntdll`. Dort beginnen alle Threads von Windows-Programmen, und dort
     /// kommen ihre Ausnahmen an. `None` bei Programmen, die direkt den Kernel benutzen.
     library: Option<u64>,
-    /// Ihr Anfang und ihre Größe
-    library_place: Option<(u64, u64)>,
     /// Hier liegt das Programm selbst.
     base: u64,
     /// Stapel seiner Threads, wenn niemand etwas anderes verlangt
@@ -510,9 +508,7 @@ impl Process {
         let same = near.clone().filter(|maker| maker.program.is_same_file(&program));
         let is_apart = plan.file.file().is_none_or(|file| [false, true].iter().any(|&is_32| pe::is_from_system(file, is_32)));
         let near = near.filter(|maker| same.is_some() || !is_apart && maker.program.is_beside(&program));
-        // Mit 32 Bit liegt alles dicht beieinander, da könnte das Programm sonst gerade dort landen, wo die `ntdll` hinsoll.
-        let clear = near.as_ref().and_then(|maker| maker.library_place);
-        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base), clear };
+        let kind = pe::Kind::Program { fixed: plan.rules & rules::RELOCATABLE == 0, base: same.as_ref().map(|maker| maker.base) };
         // All other libraries too: `fork` in Git Bash copies the memory of the starter and only works if everything lies in the same place.
         // Its other programs, such as `ls`, get addresses inside `msys-2.0.dll` from it.
         if let Some(maker) = &near {
@@ -635,7 +631,6 @@ impl Process {
             block,
             block_32,
             library: library.as_ref().map(|image| image.entry),
-            library_place: library.as_ref().map(|image| (image.base, image.size)),
             base: image.base,
             started: SystemTime::now(),
             ended: AtomicU64::new(0),
