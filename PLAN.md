@@ -3221,7 +3221,8 @@ Mini: sort by itself, hide, „und was kann man da noch so machen?“. Arranging
 
 - **Sort:** once, or always by itself, by name, kind, size, date or last used, folders first. Snap to a grid or place freely. Where it starts (left, right, top) and how tight. Turning off "always" brings back the places from before
 - **Hide:** all icons by menu or shortcut, or with a double click on an empty spot, which is off at first so nobody loses them by accident. Or by themselves after a while, and while sharing the screen or presenting. Single ones too. Hidden is not deleted, and a small hint says how they come back
-- **Further ideas:** size with Ctrl and the wheel · stacks by kind that open with a click · areas with a name that can be rolled up and take in files by rule ("pictures go here") · a place for each icon per screen, which stays when a screen is unplugged and comes back · save and restore an arrangement · tidy up: shows what has not been opened for months and moves it to a folder, only after asking and with undo · text readable on every wallpaper
+- **Smaller too (Mini, 2 January 2027, after the mockup):** icons from 24 to 128 points, by slider, number, or Ctrl and the wheel, and the distance of the grid on its own, from very tight to wide. Nothing overlaps: the tightest grid follows the size of icon and name, names are shortened before they cover a neighbor
+- **Further ideas:** stacks by kind that open with a click · areas with a name that can be rolled up and take in files by rule ("pictures go here") · a place for each icon per screen, which stays when a screen is unplugged and comes back · save and restore an arrangement · tidy up: shows what has not been opened for months and moves it to a folder, only after asking and with undo · text readable on every wallpaper
 - Nothing ever moves files by itself, areas and stacks only change what is shown
 
 | Step | What | Needs |
@@ -3302,7 +3303,7 @@ Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, ni
 | HM1 | Clickable mockup of all four days, light and dark | nothing |
 | HM2 | The switch, colors, wallpaper and logo ring by date, going back exactly | TH1 |
 | HM3 | Decoration and motion on bar, lock screen and calendar, fireworks | HM2, effects (6.11) |
-| HM4 | The sets of sounds | HM2, Mini has listened to them |
+| HM4 | The sets of sounds. **All 24 approved by Mini on 2 January 2027**, they lie in `klaenge/feiertage` (start, sign in, device on and off, notification, bin for each of the four days). Still to do: play them on those days | HM2 |
 | HM5 | More days, your own | HM2 |
 
 HM2 is done when a test goes through a whole year, each day looks right, and on the day after every setting is as it was before.
