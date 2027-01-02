@@ -66,6 +66,11 @@ extern "system" {
     fn NtResumeProcess(process: u64) -> u32;
 }
 #[bridge::import]
+#[link(name = "advapi32", kind = "raw-dylib")]
+extern "system" {
+    fn RegGetValueW(key: u64, below: *const u16, name: *const u16, flags: u32, kind: *mut u32, data: *mut u8, size: *mut u32) -> u32;
+}
+#[bridge::import]
 #[link(name = "rstrtmgr", kind = "raw-dylib")]
 extern "system" {
     fn RmStartSession(session: *mut u32, flags: u32, key: *mut u16) -> u32;
@@ -422,6 +427,7 @@ unsafe fn priorities() {
     ok!(GetProcessAffinityMask(process, &mut own, &mut system));
     assert!(own != 0 && own & !system == 0, "{own:x} {system:x}");
     cores(process, own);
+    described(own.count_ones());
 }
 /// Welche Seiten liegen im Speicher? Alle Antworten so an Windows 11 gemessen, bis auf die Zahl der Mitbenutzer.
 unsafe fn resident() {
@@ -451,6 +457,29 @@ unsafe fn resident() {
     fails!(QueryWorkingSetEx(0x9999, list.as_mut_ptr(), ENTRY), 6);
 }
 
+/// The registry says for every core which processor it is. Node.js counts them there.
+unsafe fn described(count: u32) {
+    const ENDS: [(&str, u32); 4] = [("Identifier", 1), ("ProcessorNameString", 1), ("VendorIdentifier", 1), ("~MHz", 4)];
+    for core in 0..=count {
+        let key = wide(&format!(r"HARDWARE\DESCRIPTION\System\CentralProcessor\{core}"));
+        for (name, wanted) in ENDS {
+            let (mut kind, mut data, mut size) = (0, [0u16; 128], 256);
+            let error = RegGetValueW(0xffff_ffff_8000_0002, key.as_ptr(), wide(name).as_ptr(), 0xffff, &mut kind, data.as_mut_ptr().cast(), &mut size);
+            if core == count {
+                assert!(error == 2, "{core} {name}: {error}");
+                continue;
+            }
+            assert!(error == 0 && kind == wanted, "{core} {name}: {error}, {kind}");
+            let text = String::from_utf16_lossy(&data[..size as usize / 2]);
+            assert!(match name {
+                "~MHz" => size == 4 && data[0] > 100,
+                "VendorIdentifier" => text.trim_end_matches('\0').len() == 12,
+                "Identifier" => text.contains(" Family ") && text.contains(" Model ") && text.contains(" Stepping "),
+                _ => text.len() > 2,
+            }, "{core} {name}: {text}");
+        }
+    }
+}
 /// Auf welchen Kernen es läuft, bestimmt ein Programm selbst.
 unsafe fn cores(process: u64, all: u64) {
     let (thread, count) = (GetCurrentThread(), all.count_ones());

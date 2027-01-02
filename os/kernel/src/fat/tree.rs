@@ -62,6 +62,7 @@ const BIN: &str = r"\$Recycle.Bin";
 /// REG_SZ und REG_EXPAND_SZ
 const TEXT: u32 = 1;
 const EXPAND: u32 = 2;
+const NUMBER: u32 = 4;
 
 type Key = (u32, u32);
 
@@ -1605,6 +1606,19 @@ impl Volume {
     /// Legt so einen Wert an, den Schlüssel gibt es schon.
     fn set_text_value(self: &Arc<Self>, path: &str, kind: u32, text: &str) -> Result<(), Status> {
         let bytes: Vec<u8> = kind.to_le_bytes().into_iter().chain(text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes)).collect();
+        self.set_value(path, &bytes)
+    }
+    fn set_number_value(self: &Arc<Self>, path: &str, number: u32) -> Result<(), Status> {
+        self.set_value(path, &[NUMBER.to_le_bytes(), number.to_le_bytes()].concat())
+    }
+    fn number_value(self: &Arc<Self>, path: &str) -> Option<u32> {
+        let (file, ..) = self.open(&wide(path), None, &Request { access: FILE_READ_DATA, ..Request::reading() }).ok()?;
+        let bytes = if file.size() == 8 { file.load().ok()? } else { return None };
+        let [kind, number] = [0, 4].map(|at| bytes.get(at..at + 4).map(|part| u32::from_le_bytes([part[0], part[1], part[2], part[3]])));
+        if kind? == NUMBER { number } else { None }
+    }
+    /// In front the kind, behind it the data
+    fn set_value(self: &Arc<Self>, path: &str, bytes: &[u8]) -> Result<(), Status> {
         let (file, ..) = self.open(&wide(path), None, &Request { access: FILE_ALL, share: 0, disposition: FILE_OVERWRITE_IF, ..Request::reading() })?;
         let mut done = 0;
         file.write(Start::At(0), bytes.len() as u64, |place| {
@@ -1746,6 +1760,13 @@ pub fn set_text_value(key: &str, name: &str, text: &str) -> Result<(), Status> {
         volume.make_folder(&key[..end])?;
     }
     volume.set_text_value(&format!(r"{key}\={name}"), TEXT, text)
+}
+/// The same with a number. The key is there already.
+pub fn set_number_value(key: &str, name: &str, number: u32) -> Result<(), Status> {
+    system()?.set_number_value(&format!(r"{key}\={name}"), number)
+}
+pub fn number_value(path: &str) -> Option<u32> {
+    system().ok()?.number_value(path.get(2..)?)
 }
 /// Wem gehört diese Datei oder dieser Ordner?
 pub fn owner(path: &str) -> Option<Sid> {

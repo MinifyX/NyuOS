@@ -33,7 +33,7 @@ pub use name::Name;
 pub use watch::Watch;
 #[cfg(feature = "selftest")]
 pub use tree::remembered_pages;
-pub use tree::{label, rooms, make_agent_home, make_home, owner, set_text_value, text_value, text_values, PLACES, PLACE_KEYS, make_locked, make_service_home, make_shown, SYSTEM_TEMP, drives, places, shut_down, mount_data, mount_system, open, open_as, open_traced, rename, Change, Folder, Request, Version};
+pub use tree::{label, rooms, make_agent_home, make_home, owner, number_value, set_number_value, set_text_value, text_value, text_values, PLACES, PLACE_KEYS, make_locked, make_service_home, make_shown, SYSTEM_TEMP, drives, places, shut_down, mount_data, mount_system, open, open_as, open_traced, rename, Change, Folder, Request, Version};
 
 use crate::{scheduler::{self, Mutex}, virtio::{Disk, SECTOR}};
 use alloc::{collections::BTreeMap, vec, vec::Vec};
