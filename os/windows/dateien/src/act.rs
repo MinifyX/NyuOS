@@ -374,7 +374,9 @@ pub unsafe fn finished(window: u64, done: Done) {
         pane.load(window);
     }
     // Ein neues Archiv bekommt wie bei Windows gleich das Feld für seinen Namen.
-    app.rename_next |= matches!(order.task, Task::Pack { .. } | Task::Fresh { .. }) && app.renaming.is_none() && folder.is_some_and(|folder| folder.same(&app.pane().place));
+    // Whoever packed with the card has chosen the name there already.
+    let chosen = matches!(&order.task, Task::Pack { to, .. } if app.named.as_ref() == Some(to));
+    app.rename_next |= !chosen && matches!(order.task, Task::Pack { .. } | Task::Fresh { .. }) && app.renaming.is_none() && folder.is_some_and(|folder| folder.same(&app.pane().place));
     app.measure(window);
     app.job = jobs::state();
     if let (true, None) = (app.desk.is_some(), &app.job) {
@@ -1057,6 +1059,7 @@ pub unsafe fn perform(window: u64, action: Action) {
             let to = join(&packing.folder, &units(&format!("{name}{ending}")));
             let lock = packing.locked.then(|| ordner::work::Lock { password: connect::typed_secret(app.fields[SECRET]), names: packing.seven && packing.names });
             clear_secrets(window);
+            app.named = Some(to.clone());
             order(window, format!("{} packen", named(&packing.from)), Task::Pack { from: packing.from, to, lock });
         }
         Action::PackLeave => {

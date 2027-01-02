@@ -345,6 +345,8 @@ pub struct App {
     /// For the question for a password: is something in the field, can it be read, and does it stay for the next archives?
     secret: (bool, bool, bool),
     packing: Option<Packing>,
+    /// The last archive whose name was chosen on the card
+    named: Option<Path>,
     report: Option<Report>,
     notice: Option<String>,
     free: Option<(u64, u64)>,
@@ -499,6 +501,10 @@ unsafe fn update(window: u64) {
         app.tree.scroll = app.tree.scroll.clamp(0, (height - side.height()).max(0));
     }
     app.maximized = style(window) & 0x0100_0000 != 0;
+    // The card for the password closes by itself, then the keys belong to the list again.
+    if app.overlay().is_none() && matches!(app.focus, Action::Secret | Action::ShowSecret | Action::KeepSecret | Action::Unlock | Action::LeaveLocked) {
+        app.focus = Action::Space(app.tab().active);
+    }
     let (strip, seen) = (app.strip(client), (app.tab, app.tabs.len(), client.right));
     app.tab_scroll = if app.tabs_seen == seen { strip.scroll } else { strip.revealed() };
     app.tabs_seen = seen;
@@ -1218,6 +1224,9 @@ unsafe fn overlay_key(window: u64, code: u32) {
     let question = matches!(app.overlay(), Some(Overlay::Question));
     match code {
         0x1b => act(window, if question { Action::Answer(3) } else if matches!(app.overlay(), Some(Overlay::Locked)) { Action::LeaveLocked } else if matches!(app.overlay(), Some(Overlay::Packing)) { Action::PackLeave } else { Action::Close }),
+        // Space is for the boxes, Enter goes on.
+        0x0d if app.focus == Action::KeepSecret => act(window, Action::Unlock),
+        0x0d if matches!(app.focus, Action::PackSeven(_) | Action::PackLocked | Action::PackNames) => act(window, Action::PackGo),
         0x0d | 0x20 => {
             let action = app.focus;
             if items.contains(&action) {
@@ -1357,7 +1366,7 @@ impl App {
         App { tabs: vec![Tab { panes: vec![new_pane(Place::Bin)], active: 0 }], tab: 0, tab_scroll: 0, shift: Default::default(), tabs_seen: (0, 0, 0), front: false, maximized: false,
         letters: Default::default(), offers: Default::default(), side: Vec::new(), tree: Default::default(), fields, address: false, renaming: None,
         rename_next: false, commands: false, query: String::new(), asks: Default::default(), tags: Default::default(), tags_state: None, chosen: 0, hidden: on("Versteckte"), preview_on: on("Vorschau"), unfolded: on("Verlauf"), pass: job::Pass::default(), preview: None, peek: None, asked: None,
-        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, secret: Default::default(), packing: None, report: None, notice: None, free: None, drag: Drag::None,
+        icons: BTreeMap::new(), undo: Vec::new(), cut: (0, Vec::new()), job: None, all: false, secret: Default::default(), packing: None, named: None, report: None, notice: None, free: None, drag: Drag::None,
         typed: (String::new(), 0), fonts: [font(15, 600), font(20, 600), font(22, 600)], hot: None, focus: Action::Space(0), keys: false, pressed: None, busy: false,
         desk: None, cache: Default::default(), net: net::state(), connect: None, carried: None }
     }
