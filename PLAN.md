@@ -3111,8 +3111,10 @@ Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, ni
 | Halloween | from a few days before until 31 October | orange and violet, fog and bats in the distance, the evening comes a little darker |
 | St. Nicholas | the evening of 5 December and 6 December | a boot by the clock with something in it |
 | Christmas | 1 to 26 December | snow on the lock screen, a little snow on the edge of the bar, a string of lights, warm colors, a small door for each day in the calendar |
-| New Year's Eve and New Year | 31 December and 1 January | quiet fireworks at midnight on desktop and lock screen, sparks at the ring of the logo |
+| New Year's Eve and New Year | 31 December and 1 January | fireworks at midnight on desktop and lock screen, sparks at the ring of the logo. **Countdown (Mini, 2 January 2027):** from 23:59 on, the last ten seconds large, at midnight „Frohes neues Jahr“ with the new year. On the desktop it lies under the windows, a game or a full screen is never disturbed. The clock must be right for it, so without a checked time there is no countdown |
 
+- **Wallpapers like photos, no drawn landscapes (Mini, 2 January 2027).** The first mockup had drawn firs and huts, Mini: „einfach nur so zusammen goofy geballert“. String of lights, fireworks, the boot and the switches per day are liked. So: pictures as real as those of Brouwersdam, and the effects lie on top in the same quality
+- **Sounds for each day (Mini, 2 January 2027):** a whole set for Halloween, St. Nicholas, Christmas and New Year, for example starting up, signing in, connecting and removing a device, notifications, recycle bin. They belong together and are recognizable as the usual NyuOS sound, calculated by ourselves like the others (`klaenge`). Alarms, ringtones and warnings stay as they are, so that nobody overhears them. Can be switched off separately, each one can be listened to. Mini picks them by ear
 - **Only a bit, and the same everywhere:** wallpaper, accent, the ring of the logo, bar, lock screen, calendar, a few sounds. Texts, buttons and places stay where they are, so nobody has to search, and text keeps its contrast. All drawings and sounds are our own
 - **Choose:** each day on its own, and how much: only colors, or colors with decoration and motion, sounds separately. "Look at it now" shows each day at any time of the year
 - **Your own choices go first.** A wallpaper or accent you set yourself stays, the decoration lies on top of it. Afterwards everything is exactly as before, also if the PC was off on the last day
@@ -3124,7 +3126,8 @@ Mini: „so 'n Mode machen, den man anschalten kann, dass dann irgendwie, ja, ni
 | HM1 | Clickable mockup of all four days, light and dark | nothing |
 | HM2 | The switch, colors, wallpaper and logo ring by date, going back exactly | TH1 |
 | HM3 | Decoration and motion on bar, lock screen and calendar, fireworks | HM2, effects (6.11) |
-| HM4 | Sounds, more days, your own | HM2 |
+| HM4 | The sets of sounds | HM2, Mini has listened to them |
+| HM5 | More days, your own | HM2 |
 
 HM2 is done when a test goes through a whole year, each day looks right, and on the day after every setting is as it was before.
 
