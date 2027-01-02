@@ -265,7 +265,8 @@ fn sequence(text: &str) -> (usize, Option<Special>) {
         (b'F', _) | (b'~', 4) => key(0x23, desktop::END, desktop::DELETE_AFTER),
         (b'~', 3) => key(0x2e, desktop::DELETE, desktop::DELETE_WORD),
         (b'Z', _) => return (end + 1, Some(Special { code: 9, c: Some(desktop::TAB_BACK), held: SHIFT })),
-        (last @ b'P'..=b'S', _) => Some((0x70 + last - b'P', None)),
+        // With another number it is where the cursor is, not F3.
+        (last @ b'P'..=b'S', 0 | 1) => Some((0x70 + last - b'P', None)),
         (b'~', 2) => Some((0x2d, None)),
         (b'~', 5) => Some((0x21, None)),
         (b'~', 6) => Some((0x22, None)),

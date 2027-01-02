@@ -545,13 +545,13 @@ pub mod console {
     /// More for `NyuControlConsole`. A new pseudo console: `handle` is the pipe with the input, the first two values of `state` are the
     /// handle of the pipe for the output and become the new handle, `mode` is its size, columns below, rows above. With 1 in the third
     /// value it goes on where the cursor of the other side is.
-    pub const PSEUDO_NEW: u32 = 2;
+    pub const PSEUDO_NEW: u32 = 16;
     /// Another size for the pseudo console in `handle`
-    pub const PSEUDO_SIZE: u32 = 3;
+    pub const PSEUDO_SIZE: u32 = 17;
     /// From now on it ends with the last program inside, even while somebody still has the handle.
-    pub const PSEUDO_RELEASE: u32 = 4;
+    pub const PSEUDO_RELEASE: u32 = 18;
     /// Whoever shows it has removed everything, with 1 as the mode except for the line with the cursor.
-    pub const PSEUDO_CLEAR: u32 = 5;
+    pub const PSEUDO_CLEAR: u32 = 19;
     /// Was `NyuConsoleKeys` tut: nur ansehen, holen (und auf die erste warten), alles vergessen, sich selbst welche hineinlegen
     pub const KEYS_PEEK: u32 = 0;
     pub const KEYS_TAKE: u32 = 1;
