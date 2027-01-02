@@ -4541,12 +4541,13 @@ Mini: „wir müssen uns erst mal überlegen, wie wir Updates fahren“. The pag
 
 - **Two complete versions of the system** lie on the drive. The update is put together in the second one while you work, and checked there. Restarting only changes over, so it takes as long as any other restart, and there is no screen that says "please do not switch off". If the power fails in the middle, the running version is untouched
 - **Small downloads:** only the parts that changed. Several PCs at home can fetch them from each other if wanted, checked by the same signature
-- **Quiet:** a dot at the settings, a notification only if there is something to do, and in the menu for switching off "Aktualisieren und ausschalten" next to "Nur ausschalten". Only a dangerous gap that is already being used speaks up more clearly, with the reason and a choice
+- **Quiet:** a dot at the settings, a notification only if there is something to do, and in the menu for switching off "Aktualisieren und ausschalten" next to "Nur ausschalten" (the latter not while a security update waits). Only a dangerous gap that is already being used speaks up more clearly, with the reason and a choice
 - **Security updates remind you (Mini, 2 January 2027):** everything can be put off for as long as you like, but for security NyuOS asks again about every three hours whether it suits now
   - Twice "later" is one click. From the third time on, "later" shows what can happen without the update, and you have to confirm that you know it. Then it is quiet until the next day
   - Mini first thought of a last time without "later" and then decided for the warning: it stays your choice, and NyuOS never restarts by itself. Only a company can set a deadline
   - Not during games, full screen, presenting or sharing the screen, but right after
-  - Security updates can be switched off as well, after the same warning. Then the page always says "Dein PC bekommt keine Sicherheitsupdates"
+  - **Put off at most until the PC is switched off or restarted (Mini, 2 January 2027):** then they are installed in any case and it cannot be cancelled. While one is waiting, the menu has no "Nur ausschalten", and it says why. Signing out, locking and sleep stay free. Switching on or off takes hardly longer, because the new version is ready already
+  - Only with a nearly empty battery the PC switches off without it, says so, and does it next time
   - Updates that need no restart come silently and do not ask
 - **Two channels:** "Stabil" and "Vorschau". Security as soon as it is ready, new things in between, never both mixed in one
 - **Afterwards** a small card with at most three new things, can be switched off. Windows come back if restoring the session is on
