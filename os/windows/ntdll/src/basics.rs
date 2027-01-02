@@ -273,3 +273,16 @@ pub unsafe extern "system" fn NtQuerySystemInformationEx(class: u32, query: *con
 pub unsafe extern "system" fn RtlReleasePath(path: *mut u16) {
     heap::RtlFreeHeap(&raw mut heap::MAIN, 0, path.cast());
 }
+/// Like `NtUnmapViewOfSection`, but the view can leave the placeholder behind whose place it took.
+#[bridge::export]
+pub unsafe extern "system" fn NtUnmapViewOfSectionEx(process: u64, address: u64, flags: u32) -> Status {
+    const WITH_BOOST: u32 = 1;
+    if flags & !(WITH_BOOST | nt::MEM_PRESERVE_PLACEHOLDER) != 0 {
+        return Status::INVALID_PARAMETER;
+    }
+    if flags & nt::MEM_PRESERVE_PLACEHOLDER == 0 {
+        return crate::NtUnmapViewOfSection(process, address);
+    }
+    let (mut address, mut size) = (address, 0);
+    crate::NtFreeVirtualMemory(process, &mut address, &mut size, nt::MEM_PRESERVE_PLACEHOLDER)
+}

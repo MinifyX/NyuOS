@@ -39,6 +39,8 @@ pub struct Region {
     pub mapped: bool,
     /// Programm oder Bibliothek
     pub image: bool,
+    /// Placeholder
+    pub vacant: bool,
 }
 
 /// Eingeblendeter Teil eines Abschnitts
@@ -116,6 +118,8 @@ pub struct Space {
     views: BTreeMap<u64, View>,
     /// Und welche davon Programme und Bibliotheken. Bei großen steht dabei, woher die fehlenden Seiten kommen.
     images: BTreeMap<u64, Option<Box<Lazy>>>,
+    /// Regions that are placeholders. `true`: nothing took its place yet.
+    vacant: BTreeMap<u64, bool>,
     /// Where libraries were loaded so far, also by the starter if it is the same program. They go there again.
     places: Vec<(fat::Version, u64)>,
     /// So viele Seiten aus Dateien sind gerade eingeblendet.
@@ -146,6 +150,7 @@ impl Space {
             regions: BTreeMap::new(),
             views: BTreeMap::new(),
             images: BTreeMap::new(),
+            vacant: BTreeMap::new(),
             places: Vec::new(),
             loaded: 0,
             own: 0,
@@ -290,9 +295,79 @@ impl Space {
         }
     }
 
-    /// Liegt der Bereich vollständig in einer einzigen Reservierung?
+    /// Liegt der Bereich vollständig in einer einzigen Reservierung? A placeholder is none yet.
     pub fn contains(&self, start: u64, end: u64) -> bool {
-        start < end && self.regions.range(..=start).next_back().is_some_and(|(_, &e)| end <= e)
+        start < end && self.regions.range(..=start).next_back().is_some_and(|(base, &e)| end <= e && self.vacant.get(base) != Some(&true))
+    }
+    pub fn is_taken(&self, address: u64) -> bool {
+        self.regions.range(..=address).next_back().is_some_and(|(_, &end)| address < end)
+    }
+
+    /// Makes a fresh reservation a placeholder.
+    pub fn set_vacant(&mut self, start: u64) {
+        self.vacant.insert(start, true);
+    }
+    /// Memory or a view wants to take the place of a placeholder, and it has to fit exactly. `work` reserves the same place again. If that
+    /// fails, the placeholder is back.
+    pub fn replace<T>(&mut self, start: u64, size: u64, work: impl FnOnce(&mut Self) -> Result<T, Status>) -> Result<T, Status> {
+        if self.vacant.get(&start) != Some(&true) || self.regions.get(&start) != start.checked_add(size).as_ref() {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        self.regions.remove(&start);
+        self.size -= size;
+        let result = work(self);
+        if result.is_err() {
+            self.reserve_at(start, size)?;
+        }
+        self.vacant.insert(start, result.is_err());
+        result
+    }
+    /// Cuts a piece out of a placeholder, or gives back memory that took the place of one. The piece is a placeholder of its own then.
+    pub fn vacate(&mut self, start: u64, size: u64) -> Result<(), Status> {
+        let end = start.checked_add(size).filter(|_| size > 0).ok_or(Status::INVALID_PARAMETER)?;
+        let (&base, &last) = self.regions.range(..=start).next_back().filter(|(_, &last)| start < last).ok_or(Status::MEMORY_NOT_ALLOCATED)?;
+        if end > last {
+            return Err(Status::INVALID_PARAMETER);
+        }
+        let empty = *self.vacant.get(&base).ok_or(Status::CONFLICTING_ADDRESSES)?;
+        if empty && (base, last) == (start, end) {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        if !empty {
+            self.decommit(start, end);
+        }
+        for (from, to, empty) in [(base, start, empty), (end, last, empty), (start, end, true)].into_iter().filter(|(from, to, _)| from < to) {
+            self.regions.insert(from, to);
+            self.vacant.insert(from, empty);
+        }
+        Ok(())
+    }
+    /// Makes one of several placeholders that lie next to each other and fill the range exactly.
+    pub fn join_vacant(&mut self, start: u64, size: u64) -> Result<(), Status> {
+        let end = start.checked_add(size).ok_or(Status::INVALID_PARAMETER)?;
+        let (mut at, mut parts) = (start, Vec::new());
+        while at < end {
+            parts.push(at);
+            at = self.regions.get(&at).copied().filter(|_| self.vacant.get(&at) == Some(&true)).ok_or(Status::CONFLICTING_ADDRESSES)?;
+        }
+        if at != end || parts.len() < 2 {
+            return Err(Status::CONFLICTING_ADDRESSES);
+        }
+        for part in &parts[1..] {
+            self.regions.remove(part);
+            self.vacant.remove(part);
+        }
+        self.regions.insert(start, end);
+        Ok(())
+    }
+    /// Like `unmap`, for a view that took the place of a placeholder. That one is there again afterwards.
+    pub fn unmap_to_vacant(&mut self, address: u64) -> Result<Option<Arc<Section>>, Status> {
+        let start = self.view(address).filter(|start| self.vacant.contains_key(start)).ok_or(Status::CONFLICTING_ADDRESSES)?;
+        let size = self.regions[&start] - start;
+        let section = self.unmap(start)?;
+        self.reserve_at(start, size)?;
+        self.set_vacant(start);
+        Ok(section)
     }
 
     /// Belegt die Seiten von `start` bis `end` mit geleertem Speicher. Schon belegte
@@ -636,6 +711,7 @@ impl Space {
         self.empty(start);
         self.decommit(start, end);
         self.regions.remove(&start);
+        self.vacant.remove(&start);
         self.size -= end - start;
         self.note();
         Ok(Some(self.views.remove(&start).ok_or(Status::NOT_MAPPED_VIEW)?.section))
@@ -650,6 +726,7 @@ impl Space {
             return Err(Status::INVALID_PARAMETER);
         }
         let end = self.regions.remove(&start).ok_or(Status::MEMORY_NOT_ALLOCATED)?;
+        self.vacant.remove(&start);
         self.size -= end - start;
         self.decommit(start, end);
         Ok(end - start)
@@ -719,26 +796,26 @@ impl Space {
         if shared::meets(start, start + PAGE) {
             let is_page = start == shared::START;
             return Region { start, end: if is_page { start + PAGE } else { shared::END }, base: shared::START, state: if is_page { State::Committed } else { State::Reserved },
-                rights: is_page.then_some(Rights::Read), mapped: false, image: false };
+                rights: is_page.then_some(Rights::Read), mapped: false, image: false, vacant: false };
         }
         match self.regions.range(..=start).next_back() {
             Some((&base, &end)) if start < end => {
                 if let Some(rights) = self.views.get(&base).and_then(|view| view.rights.as_ref()) {
                     let here = rights.range(..=start - base).next_back().map(|(_, &rights)| rights);
                     let stop = rights.range(start - base + 1..).next().map_or(end, |(&next, _)| end.min(base + next));
-                    return Region { start, end: stop, base, state: State::Committed, rights: here, mapped: true, image: false };
+                    return Region { start, end: stop, base, state: State::Committed, rights: here, mapped: true, image: false, vacant: false };
                 }
                 let (rights, stop) = match self.lazy(start) {
                     Some((_, lazy)) => self.uniform(lazy, base, start, end),
                     None => unsafe { paging::uniform(self.roots.kernel, start, end) },
                 };
                 let state = if rights.is_some() { State::Committed } else { State::Reserved };
-                Region { start, end: stop, base, state, rights, mapped: self.views.contains_key(&base), image: self.images.contains_key(&base) }
+                Region { start, end: stop, base, state, rights, mapped: self.views.contains_key(&base), image: self.images.contains_key(&base), vacant: self.vacant.get(&base) == Some(&true) }
             }
             _ => {
                 let end = self.regions.range(start..).next().map_or(self.limit, |(&next, _)| next);
                 let end = if start < shared::START { end.min(shared::START) } else { end };
-                Region { start, end, base: 0, state: State::Free, rights: None, mapped: false, image: false }
+                Region { start, end, base: 0, state: State::Free, rights: None, mapped: false, image: false, vacant: false }
             }
         }
     }

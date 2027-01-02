@@ -2439,6 +2439,7 @@ impl Call<'_> {
             State::Committed if region.image => (MEM_COMMIT, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             State::Reserved if region.image => (MEM_RESERVE, MEM_IMAGE, PAGE_EXECUTE_WRITECOPY),
             _ if region.mapped => (MEM_COMMIT, MEM_MAPPED, PAGE_READWRITE),
+            State::Reserved if region.vacant => (MEM_RESERVE, MEM_PRIVATE, PAGE_NOACCESS),
             State::Reserved => (MEM_RESERVE, MEM_PRIVATE, PAGE_READWRITE),
             State::Committed => (MEM_COMMIT, MEM_PRIVATE, PAGE_READWRITE),
         };
@@ -3463,7 +3464,8 @@ impl Call<'_> {
             PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE => return Err(Status::DYNAMIC_CODE_BLOCKED),
             _ => return Err(Status::INVALID_PAGE_PROTECTION),
         };
-        if kind & !(MEM_TOP_DOWN | MEM_RESERVE) != 0 || reach.is_some() && base != 0 {
+        let replaces = kind & MEM_REPLACE_PLACEHOLDER != 0;
+        if kind & !(MEM_TOP_DOWN | MEM_RESERVE | MEM_REPLACE_PLACEHOLDER) != 0 || reach.is_some() && base != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         let section = self.get(handle, access, |o| if let Object::Section(s) = o { Some(s) } else { None })?;
@@ -3485,7 +3487,8 @@ impl Call<'_> {
         write(size_pointer, size)?;
         let start = self.with_space(process, |space| {
             let base = reach.map_or(Some(base), |reach| space.find(size, reach)).ok_or(Status::NO_MEMORY)?;
-            space.map(section.clone(), Look { base, offset, size, rights, copy })
+            let look = Look { base, offset, size, rights, copy };
+            if replaces { space.replace(base, size, |space| space.map(section.clone(), look)) } else { space.map(section.clone(), look) }
         })?;
         write(base_pointer, start)?;
         DONE
@@ -3971,7 +3974,8 @@ impl Call<'_> {
 
     fn allocate(&self) -> Outcome {
         let [handle, base, zero_bits, size, kind, protection] = self.arguments()?;
-        if zero_bits != 0 {
+        // Placeholders came with the newer call.
+        if zero_bits != 0 || kind as u32 & (MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER) != 0 {
             return Err(Status::INVALID_PARAMETER);
         }
         self.allocate_in(handle, base, size, kind as u32, protection as u32, None)
@@ -3994,14 +3998,31 @@ impl Call<'_> {
         if matches!(rights, Rights::Execute | Rights::Both) && self.process().rules.has(rules::CODE) {
             return Err(Status::DYNAMIC_CODE_BLOCKED);
         }
-        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 {
+        let (vacant, replaces) = (kind & MEM_RESERVE_PLACEHOLDER != 0, kind & MEM_REPLACE_PLACEHOLDER != 0);
+        let kind = kind & !(MEM_RESERVE_PLACEHOLDER | MEM_REPLACE_PLACEHOLDER);
+        if size == 0 || kind == 0 || kind & !(MEM_COMMIT | MEM_RESERVE) != 0 || vacant && (kind != MEM_RESERVE || replaces || protection != PAGE_NOACCESS)
+            || replaces && kind & MEM_RESERVE == 0 {
             return Err(Status::INVALID_PARAMETER);
+        }
+        if replaces && base == 0 {
+            return Err(Status::CONFLICTING_ADDRESSES);
         }
         check_memory()?;
         let reserve = kind & MEM_RESERVE != 0 || base == 0;
-        let start = base & !(if reserve { GRANULARITY } else { PAGE } - 1);
+        // A placeholder may have been cut at any page.
+        let start = base & !(if reserve && !replaces { GRANULARITY } else { PAGE } - 1);
         let (start, end) = self.with_space(handle, |space| {
             let size = pages(start, base, size)?;
+            if replaces {
+                space.replace(start, size, |space| {
+                    space.reserve_at(start, size)?;
+                    match kind & MEM_COMMIT {
+                        0 => Ok(()),
+                        _ => space.commit(start, start + size, rights).inspect_err(|_| { let _ = space.release(start); }),
+                    }
+                })?;
+                return Ok((start, start + size));
+            }
             let start = match (reserve, base) {
                 (true, 0) => match reach {
                     Some(reach) => {
@@ -4017,6 +4038,9 @@ impl Call<'_> {
                 _ => start,
             };
             let end = start + size;
+            if vacant {
+                space.set_vacant(start);
+            }
             if kind & MEM_COMMIT != 0 {
                 if let Err(status) = space.commit(start, end, rights) {
                     if reserve {
@@ -4033,11 +4057,19 @@ impl Call<'_> {
     }
 
     fn free(&self) -> Outcome {
+        const RELEASE_TO_VACANT: u32 = MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER;
+        const JOIN_VACANT: u32 = MEM_RELEASE | MEM_COALESCE_PLACEHOLDERS;
         let [handle, base_pointer, size_pointer, kind] = self.arguments()?;
         let (base, size): (u64, u64) = (read(base_pointer)?, read(size_pointer)?);
         let start = base & !(PAGE - 1);
+        // Not a call of Windows: `NtUnmapViewOfSectionEx` in our ntdll asks this way for a view to leave its placeholder behind.
+        if kind as u32 == MEM_PRESERVE_PLACEHOLDER {
+            let section = self.with_space(handle, |space| space.unmap_to_vacant(base))?;
+            drop(section);
+            return DONE;
+        }
         let size = self.with_space(handle, |space| {
-            if !space.contains(start, start.saturating_add(1)) {
+            if !space.is_taken(start) {
                 return Err(Status::MEMORY_NOT_ALLOCATED);
             }
             if space.view(start).is_some() || space.is_image(start) {
@@ -4051,6 +4083,15 @@ impl Call<'_> {
                         return Err(Status::UNABLE_TO_FREE_VM);
                     }
                     space.release(start)
+                }
+                RELEASE_TO_VACANT => {
+                    let size = pages(start, base, size)?;
+                    check_memory()?;
+                    space.vacate(start, size).map(|()| size)
+                }
+                JOIN_VACANT => {
+                    let size = pages(start, base, size)?;
+                    space.join_vacant(start, size).map(|()| size)
                 }
                 MEM_DECOMMIT => {
                     let size = match size {

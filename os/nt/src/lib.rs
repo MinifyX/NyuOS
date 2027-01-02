@@ -671,6 +671,12 @@ pub const MEM_COMMIT: u32 = 0x1000;
 pub const MEM_RESERVE: u32 = 0x2000;
 pub const MEM_DECOMMIT: u32 = 0x4000;
 pub const MEM_RELEASE: u32 = 0x8000;
+/// Address space that stays reserved for memory or a view which takes its place later
+pub const MEM_RESERVE_PLACEHOLDER: u32 = 0x4_0000;
+pub const MEM_REPLACE_PLACEHOLDER: u32 = 0x4000;
+/// With `MEM_RELEASE`: joins placeholders next to each other, or leaves one behind.
+pub const MEM_COALESCE_PLACEHOLDERS: u32 = 1;
+pub const MEM_PRESERVE_PLACEHOLDER: u32 = 2;
 /// Inhalt nicht mehr gebraucht. Darf stehen bleiben.
 /// So viele Bytes nimmt die Zwischenablage neben dem Text: ein Bild mit 3840 mal 2160 Punkten und etwas mehr.
 pub const CLIPBOARD_LIMIT: usize = 40 << 20;
